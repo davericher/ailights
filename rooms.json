@@ -1,0 +1,76 @@
+{
+  "global_sensors": {
+    "weather": "weather.greater_sudbury",
+    "holidays": "calendar.holidays_in_canada"
+  },
+  "rooms": {
+    "daves_office": {
+      "name": "Daves Office",
+      "lights": [
+        "light.daves_desk_light",
+        "light.gatling",
+        "light.fred",
+        "light.rail",
+        "light.blaster",
+        "light.spectrum",
+        "light.silver_floor_lamp",
+        "light.elmo_light",
+        "light.bert_light"
+      ],
+      "sensors": {},
+      "rules": {
+        "description": "Auto-discovered Dave's Office with all lights",
+        "priority": "work_hours"
+      }
+    },
+    "living_room": {
+      "name": "Living Room",
+      "lights": [
+        "light.hue_color_lamp_1_2",
+        "light.hue_color_lamp_1_3",
+        "light.hue_color_downlight_1",
+        "light.snow_babies",
+        "light.livingroom_down_1",
+        "light.livingroom_down_2",
+        "light.livingroom_down_3",
+        "light.globe_lights",
+        "light.timmy",
+        "light.jimmy",
+        "light.helios"
+      ],
+      "sensors": {
+        "temperature": "sensor.living_room_temperature",
+        "humidity": "sensor.living_room_humidity",
+        "occupancy": "sensor.main_floor_camera_person_count"
+      },
+      "rules": {
+        "description": "Main living area",
+        "priority": "evening_comfort"
+      }
+    },
+    "bedroom": {
+      "name": "Bedroom",
+      "lights": [
+        "light.sconce_1",
+        "light.sconce_2",
+        "light.felica"
+      ],
+      "sensors": {},
+      "rules": {
+        "description": "Master bedroom",
+        "priority": "sleep_comfort"
+      }
+    },
+    "kitchen": {
+      "name": "Kitchen",
+      "lights": [
+        "light.cook"
+      ],
+      "sensors": {},
+      "rules": {
+        "description": "Kitchen and dining area",
+        "priority": "functional"
+      }
+    }
+  }
+}

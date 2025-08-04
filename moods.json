@@ -1,0 +1,290 @@
+{
+  "weather_to_mood": {
+    "sunny": "energize",
+    "clear": "bright",
+    "partlycloudy": "mellow",
+    "cloudy": "cozy",
+    "overcast": "focus",
+    "rainy": "vibe",
+    "drizzle": "calm",
+    "fog": "mystery",
+    "snow": "winter",
+    "windy": "dynamic",
+    "stormy": "dramatic"
+  },
+  "time_to_mood": {
+    "morning": "energize",
+    "afternoon": "bright",
+    "evening": "cozy",
+    "night": "calm",
+    "late_night": "mystery"
+  },
+  "moods": {
+    "off": {
+      "name": "Off",
+      "description": "All lights off",
+      "action": "turn_off"
+    },
+    "bright": {
+      "name": "Bright",
+      "description": "Full brightness, clean white light for productivity",
+      "colors": [
+        "#FFFFFF",
+        "#F8F8FF",
+        "#FFFAFA"
+      ],
+      "brightness_range": [
+        90,
+        100
+      ],
+      "color_temp_range": [
+        4000,
+        6500
+      ],
+      "transition_time": 2
+    },
+    "energize": {
+      "name": "Energize",
+      "description": "Vibrant morning energy with warm whites and subtle blues",
+      "colors": [
+        "#FFE4B5",
+        "#87CEEB",
+        "#F0F8FF",
+        "#FFFACD"
+      ],
+      "brightness_range": [
+        80,
+        95
+      ],
+      "color_temp_range": [
+        3500,
+        5000
+      ],
+      "transition_time": 3
+    },
+    "mellow": {
+      "name": "Mellow",
+      "description": "Soft, gentle lighting for relaxed atmosphere",
+      "colors": [
+        "#F5DEB3",
+        "#DDA0DD",
+        "#98FB98",
+        "#F0E68C"
+      ],
+      "brightness_range": [
+        40,
+        70
+      ],
+      "color_temp_range": [
+        2700,
+        3500
+      ],
+      "transition_time": 5
+    },
+    "cozy": {
+      "name": "Cozy",
+      "description": "Warm, intimate lighting for comfort",
+      "colors": [
+        "#CD853F",
+        "#D2691E",
+        "#FF7F50",
+        "#FFA07A"
+      ],
+      "brightness_range": [
+        30,
+        60
+      ],
+      "color_temp_range": [
+        2200,
+        3000
+      ],
+      "transition_time": 4
+    },
+    "vibe": {
+      "name": "Vibe",
+      "description": "Moody atmospheric lighting with deep colors",
+      "colors": [
+        "#4B0082",
+        "#8B008B",
+        "#2F4F4F",
+        "#483D8B"
+      ],
+      "brightness_range": [
+        45,
+        75
+      ],
+      "color_temp_range": [
+        2000,
+        2700
+      ],
+      "transition_time": 6
+    },
+    "calm": {
+      "name": "Calm",
+      "description": "Peaceful, serene lighting for relaxation",
+      "colors": [
+        "#B0E0E6",
+        "#87CEFA",
+        "#98FB98",
+        "#F0FFFF"
+      ],
+      "brightness_range": [
+        20,
+        45
+      ],
+      "color_temp_range": [
+        2200,
+        3000
+      ],
+      "transition_time": 8
+    },
+    "focus": {
+      "name": "Focus",
+      "description": "Balanced lighting for concentration and work",
+      "colors": [
+        "#F5F5DC",
+        "#FFFEF0",
+        "#F8F8FF",
+        "#F0F8FF"
+      ],
+      "brightness_range": [
+        60,
+        85
+      ],
+      "color_temp_range": [
+        3500,
+        4500
+      ],
+      "transition_time": 2
+    },
+    "mystery": {
+      "name": "Mystery",
+      "description": "Dark, atmospheric lighting with deep purples and blues",
+      "colors": [
+        "#191970",
+        "#2E2B5F",
+        "#36454F",
+        "#301934"
+      ],
+      "brightness_range": [
+        35,
+        65
+      ],
+      "color_temp_range": [
+        2000,
+        2500
+      ],
+      "transition_time": 10
+    },
+    "winter": {
+      "name": "Winter",
+      "description": "Cool, crisp lighting reminiscent of winter days",
+      "colors": [
+        "#F0F8FF",
+        "#E6E6FA",
+        "#B0C4DE",
+        "#C0C0C0"
+      ],
+      "brightness_range": [
+        50,
+        80
+      ],
+      "color_temp_range": [
+        4000,
+        6000
+      ],
+      "transition_time": 4
+    },
+    "dynamic": {
+      "name": "Dynamic",
+      "description": "Varied, changing lighting that cycles through colors",
+      "colors": [
+        "#FF6347",
+        "#32CD32",
+        "#1E90FF",
+        "#FFD700"
+      ],
+      "brightness_range": [
+        40,
+        80
+      ],
+      "color_temp_range": [
+        2500,
+        5000
+      ],
+      "transition_time": 3,
+      "cycle": true
+    },
+    "dramatic": {
+      "name": "Dramatic",
+      "description": "High contrast, bold lighting for intense atmospheres",
+      "colors": [
+        "#DC143C",
+        "#FF4500",
+        "#9400D3",
+        "#B22222"
+      ],
+      "brightness_range": [
+        60,
+        100
+      ],
+      "color_temp_range": [
+        2000,
+        4000
+      ],
+      "transition_time": 2
+    },
+    "midnight": {
+      "name": "Midnight",
+      "description": "Deep, rich colors of purples, blues, and reds for late night ambiance",
+      "colors": [
+        "#2E0854",
+        "#1A237E",
+        "#8B0000",
+        "#4A148C",
+        "#0D47A1",
+        "#B71C1C"
+      ],
+      "brightness_range": [
+        40,
+        70
+      ],
+      "color_temp_range": [
+        1800,
+        2400
+      ],
+      "transition_time": 7
+    }
+  },
+  "room_mood_preferences": {
+    "office": {
+      "work_hours": "focus",
+      "evening": "cozy",
+      "override_weather": {
+        "rainy": "focus",
+        "cloudy": "focus"
+      }
+    },
+    "daves_office": {
+      "work_hours": "focus",
+      "evening": "mellow",
+      "override_weather": {
+        "rainy": "vibe"
+      }
+    },
+    "living_room": {
+      "default": "cozy",
+      "morning": "energize",
+      "override_weather": {
+        "sunny": "bright"
+      }
+    },
+    "bedroom": {
+      "default": "calm",
+      "evening": "mystery",
+      "override_weather": {
+        "rainy": "calm"
+      }
+    }
+  }
+}

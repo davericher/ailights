@@ -1,0 +1,2148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Lights Controller</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            color: white;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .status-bar {
+            background: rgba(255,255,255,0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 30px;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+        }
+
+        .status-item {
+            text-align: center;
+        }
+
+        .status-item h3 {
+            font-size: 0.9em;
+            opacity: 0.8;
+            margin-bottom: 5px;
+        }
+
+        .status-item .value {
+            font-size: 1.2em;
+            font-weight: bold;
+        }
+
+        .global-controls {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 30px;
+            justify-content: center;
+        }
+
+        .btn {
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: white;
+            padding: 12px 24px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 1em;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+        }
+
+        .btn:hover {
+            background: rgba(255,255,255,0.3);
+            transform: translateY(-2px);
+        }
+
+        .btn.primary {
+            background: linear-gradient(45deg, #ff6b6b, #ee5a24);
+        }
+
+        .btn.success {
+            background: linear-gradient(45deg, #00b894, #00a085);
+        }
+
+        .rooms-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 20px;
+        }
+
+        .room-card {
+            background: rgba(255,255,255,0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 25px;
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+
+        .room-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .room-title {
+            font-size: 1.4em;
+            font-weight: bold;
+        }
+
+        .room-status {
+            font-size: 0.9em;
+            opacity: 0.8;
+        }
+
+        .lights-preview {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .light-dot {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            border: 2px solid rgba(255,255,255,0.3);
+            transition: all 0.3s ease;
+            cursor: pointer;
+            position: relative;
+        }
+
+        .light-dot:hover {
+            transform: scale(1.2);
+            border-color: #fff;
+            box-shadow: 0 0 15px rgba(255,255,255,0.7);
+        }
+
+        .light-dot.on {
+            border-color: #fff;
+            box-shadow: 0 0 10px rgba(255,255,255,0.5);
+        }
+
+        .light-dot.off {
+            background: rgba(255,255,255,0.1);
+        }
+
+        .light-dot.unavailable {
+            background: rgba(255,255,255,0.05);
+            border-color: rgba(255,255,255,0.2);
+            cursor: not-allowed;
+            opacity: 0.5;
+        }
+
+        .light-dot.unavailable:hover {
+            transform: none;
+            border-color: rgba(255,255,255,0.2);
+            box-shadow: none;
+        }
+
+        .light-dot.unavailable::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: -2px;
+            right: -2px;
+            height: 2px;
+            background: rgba(255,255,255,0.7);
+            transform: translateY(-50%) rotate(-45deg);
+            z-index: 1;
+        }
+
+        .light-dot.unavailable::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: -2px;
+            right: -2px;
+            height: 2px;
+            background: rgba(255,255,255,0.7);
+            transform: translateY(-50%) rotate(45deg);
+            z-index: 1;
+        }
+
+        .room-controls {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .mood-selector {
+            grid-column: span 2;
+            margin-bottom: 15px;
+        }
+
+        .mood-selector select {
+            width: 100%;
+            padding: 10px;
+            border-radius: 10px;
+            border: none;
+            background: rgba(255,255,255,0.2);
+            color: white;
+            font-size: 1em;
+        }
+
+        .mood-selector select option {
+            background: #2a5298;
+            color: white;
+        }
+
+        .btn.small {
+            padding: 8px 16px;
+            font-size: 0.9em;
+        }
+
+        .loading {
+            opacity: 0.6;
+            pointer-events: none;
+        }
+
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 15px 20px;
+            border-radius: 10px;
+            z-index: 1000;
+            transform: translateX(100%);
+            transition: transform 0.3s ease;
+        }
+
+        .notification.show {
+            transform: translateX(0);
+        }
+
+        .notification.success {
+            background: rgba(0,184,148,0.9);
+        }
+
+        .notification.error {
+            background: rgba(255,107,107,0.9);
+        }
+
+        /* Light Control Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            z-index: 2000;
+            backdrop-filter: blur(5px);
+        }
+
+        .modal.show {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-content {
+            background: rgba(255,255,255,0.1);
+            backdrop-filter: blur(20px);
+            border-radius: 20px;
+            padding: 30px;
+            max-width: 400px;
+            width: 90%;
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+
+        .modal-header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .modal-header h3 {
+            margin: 0;
+            color: white;
+            font-size: 1.5em;
+        }
+
+        .control-group {
+            margin-bottom: 20px;
+        }
+
+        .control-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: rgba(255,255,255,0.9);
+            font-weight: bold;
+        }
+
+        .control-group input[type="range"] {
+            width: 100%;
+            margin-bottom: 10px;
+        }
+
+        .control-group input[type="color"] {
+            width: 100%;
+            height: 40px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .modal-actions {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-top: 20px;
+        }
+
+        .close-modal {
+            position: absolute;
+            top: 10px;
+            right: 15px;
+            background: none;
+            border: none;
+            color: white;
+            font-size: 24px;
+            cursor: pointer;
+            opacity: 0.7;
+        }
+
+        .close-modal:hover {
+            opacity: 1;
+        }
+
+        /* Settings Modal Styles */
+        .settings-modal .modal-content {
+            max-width: 95vw;
+            max-height: 95vh;
+            width: 95vw;
+            height: 95vh;
+            overflow-y: auto;
+            margin: 2.5vh auto;
+        }
+
+        .settings-modal .modal-content {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .settings-modal .modal-header {
+            flex-shrink: 0;
+        }
+
+        .settings-modal .settings-tabs {
+            flex-shrink: 0;
+        }
+
+        .settings-modal .settings-section {
+            flex: 1;
+            overflow-y: auto;
+            padding-right: 10px;
+        }
+
+        .settings-tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            border-bottom: 1px solid rgba(255,255,255,0.2);
+        }
+
+        .settings-tab {
+            padding: 10px 20px;
+            background: none;
+            border: none;
+            color: rgba(255,255,255,0.7);
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            transition: all 0.3s ease;
+        }
+
+        .settings-tab.active {
+            color: white;
+            border-bottom-color: #00b894;
+        }
+
+        .settings-tab:hover {
+            color: white;
+            background: rgba(255,255,255,0.1);
+        }
+
+        .settings-section {
+            display: none;
+        }
+
+        .settings-section.active {
+            display: block;
+        }
+
+        .settings-group {
+            margin-bottom: 25px;
+            padding: 20px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 10px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .settings-group h4 {
+            margin: 0 0 15px 0;
+            color: #00b894;
+            font-size: 1.2em;
+        }
+
+        .setting-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 15px;
+            gap: 15px;
+        }
+
+        .setting-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .setting-label {
+            flex: 1;
+            color: rgba(255,255,255,0.9);
+            font-weight: 500;
+        }
+
+        .setting-control {
+            flex: 0 0 200px;
+        }
+
+        .setting-control select,
+        .setting-control input {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid rgba(255,255,255,0.3);
+            border-radius: 5px;
+            background: rgba(255,255,255,0.1);
+            color: white;
+            font-size: 14px;
+        }
+
+        .setting-control select option {
+            background: #2a5298;
+            color: white;
+        }
+
+        .weather-mood-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .time-mood-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .room-prefs-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 20px;
+            margin-top: 15px;
+        }
+
+        .room-pref-card {
+            background: rgba(255,255,255,0.05);
+            border-radius: 8px;
+            padding: 15px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .room-pref-card h5 {
+            margin: 0 0 15px 0;
+            color: white;
+            font-size: 1.1em;
+        }
+
+        .override-section {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .override-section h6 {
+            margin: 0 0 10px 0;
+            color: rgba(255,255,255,0.8);
+            font-size: 0.9em;
+        }
+
+        /* Room Configuration Styles */
+        .room-config-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 20px;
+            margin-top: 15px;
+        }
+
+        .room-config-card {
+            background: rgba(255,255,255,0.05);
+            border-radius: 10px;
+            padding: 20px;
+            border: 1px solid rgba(255,255,255,0.1);
+            position: relative;
+        }
+
+        .room-config-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .room-config-header h5 {
+            margin: 0;
+            color: white;
+            font-size: 1.2em;
+        }
+
+        .room-config-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .room-config-actions .btn {
+            padding: 5px 10px;
+            font-size: 0.8em;
+        }
+
+        .room-config-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .config-section {
+            background: rgba(255,255,255,0.03);
+            border-radius: 8px;
+            padding: 15px;
+        }
+
+        .config-section h6 {
+            margin: 0 0 15px 0;
+            color: #00b894;
+            font-size: 1em;
+        }
+
+        .entity-list {
+            max-height: 200px;
+            overflow-y: auto;
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 5px;
+            padding: 10px;
+            background: rgba(0,0,0,0.2);
+        }
+
+        .entity-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .entity-item:last-child {
+            border-bottom: none;
+        }
+
+        .entity-name {
+            flex: 1;
+            color: rgba(255,255,255,0.9);
+            font-size: 0.9em;
+            font-family: monospace;
+        }
+
+        .entity-remove {
+            background: rgba(255,107,107,0.8);
+            border: none;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 0.8em;
+        }
+
+        .entity-remove:hover {
+            background: rgba(255,107,107,1);
+        }
+
+        .add-entity-section {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .add-entity-form {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .add-entity-form input {
+            flex: 1;
+            padding: 8px 12px;
+            border: 1px solid rgba(255,255,255,0.3);
+            border-radius: 5px;
+            background: rgba(255,255,255,0.1);
+            color: white;
+            font-size: 0.9em;
+            font-family: monospace;
+        }
+
+        .add-entity-form button {
+            padding: 8px 12px;
+            font-size: 0.9em;
+        }
+
+        .room-danger-zone {
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 1px solid rgba(255,107,107,0.3);
+            text-align: center;
+        }
+
+        .btn.danger {
+            background: linear-gradient(45deg, #ff6b6b, #ee5a24);
+        }
+
+        .btn.danger:hover {
+            background: linear-gradient(45deg, #ff5252, #d63031);
+        }
+
+        /* Autocomplete Styles */
+        .autocomplete-container {
+            position: relative;
+            flex: 1;
+        }
+
+        .autocomplete-suggestions {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: rgba(0,0,0,0.9);
+            border: 1px solid rgba(255,255,255,0.3);
+            border-radius: 5px;
+            max-height: 200px;
+            overflow-y: auto;
+            z-index: 1000;
+            display: none;
+        }
+
+        .autocomplete-suggestions.show {
+            display: block;
+        }
+
+        .autocomplete-item {
+            padding: 10px 15px;
+            cursor: pointer;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            color: rgba(255,255,255,0.9);
+            font-family: monospace;
+            font-size: 0.9em;
+        }
+
+        .autocomplete-item:last-child {
+            border-bottom: none;
+        }
+
+        .autocomplete-item:hover,
+        .autocomplete-item.selected {
+            background: rgba(0,184,148,0.3);
+            color: white;
+        }
+
+        .autocomplete-meta {
+            font-size: 0.8em;
+            color: rgba(255,255,255,0.6);
+            font-family: sans-serif;
+        }
+
+        @media (max-width: 768px) {
+            .rooms-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .global-controls {
+                flex-direction: column;
+                align-items: center;
+            }
+            
+            .status-bar {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🏠 AI Lights Controller</h1>
+            <p>Intelligent lighting management for your smart home</p>
+            <button class="btn" onclick="openSettings()" style="position: absolute; top: 20px; right: 20px;">⚙️ Settings</button>
+        </div>
+
+        <div class="status-bar" id="statusBar">
+            <div class="status-item">
+                <h3>🌤️ Weather</h3>
+                <div class="value" id="weather">Loading...</div>
+            </div>
+            <div class="status-item">
+                <h3>🕐 Time of Day</h3>
+                <div class="value" id="timeOfDay">Loading...</div>
+            </div>
+            <div class="status-item">
+                <h3>💼 Work Hours</h3>
+                <div class="value" id="workHours">Loading...</div>
+            </div>
+            <div class="status-item">
+                <h3>🎉 Holiday</h3>
+                <div class="value" id="holiday">Loading...</div>
+            </div>
+            <div class="status-item">
+                <h3>📡 WebSocket</h3>
+                <div class="value" id="websocketStatus">Loading...</div>
+            </div>
+        </div>
+
+        <div class="global-controls">
+            <button class="btn success" onclick="globalLights('on')">🌟 All Lights ON</button>
+            <button class="btn primary" onclick="globalLights('off')">🌙 All Lights OFF</button>
+            <button class="btn" onclick="refreshAll()">🔄 Refresh</button>
+        </div>
+
+        <div class="rooms-grid" id="roomsGrid">
+            <!-- Rooms will be loaded here -->
+        </div>
+    </div>
+
+    <div class="notification" id="notification"></div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        let rooms = {};
+        let moods = {};
+        let socket = null;
+
+        // Utility functions for formatting
+        function toTitleCase(str) {
+            return str.replace(/\w\S*/g, (txt) => 
+                txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase()
+            );
+        }
+
+        function getWeatherIcon(weather) {
+            const weatherIcons = {
+                'clear': '☀️',
+                'sunny': '☀️',
+                'partlycloudy': '⛅',
+                'partly-cloudy': '⛅',
+                'cloudy': '☁️',
+                'overcast': '☁️',
+                'rainy': '🌧️',
+                'rain': '🌧️',
+                'pouring': '🌧️',
+                'snowy': '🌨️',
+                'snow': '🌨️',
+                'fog': '🌫️',
+                'foggy': '🌫️',
+                'windy': '💨',
+                'stormy': '⛈️',
+                'lightning': '⛈️',
+                'hail': '🌨️',
+                'tornado': '🌪️'
+            };
+            return weatherIcons[weather.toLowerCase()] || '🌤️';
+        }
+
+        function formatWeatherText(weather) {
+            const weatherFormatMap = {
+                'partlycloudy': 'Partly Cloudy',
+                'partly-cloudy': 'Partly Cloudy',
+                'partlycloud': 'Partly Cloudy',
+                'mostlycloudy': 'Mostly Cloudy',
+                'mostly-cloudy': 'Mostly Cloudy',
+                'mostlycloud': 'Mostly Cloudy',
+                'overcast': 'Overcast',
+                'clear': 'Clear',
+                'sunny': 'Sunny',
+                'cloudy': 'Cloudy',
+                'rainy': 'Rainy',
+                'rain': 'Rain',
+                'pouring': 'Heavy Rain',
+                'snowy': 'Snowy',
+                'snow': 'Snow',
+                'fog': 'Fog',
+                'foggy': 'Foggy',
+                'windy': 'Windy',
+                'stormy': 'Stormy',
+                'lightning': 'Lightning',
+                'hail': 'Hail',
+                'tornado': 'Tornado'
+            };
+            
+            return weatherFormatMap[weather.toLowerCase()] || toTitleCase(weather);
+        }
+
+        // Initialize Socket.IO connection
+        function initSocket() {
+            socket = io();
+            
+            socket.on('connect', () => {
+                console.log('🔌 Connected to server');
+                showNotification('Connected to server', 'success');
+            });
+            
+            socket.on('disconnect', () => {
+                console.log('❌ Disconnected from server');
+                showNotification('Disconnected from server', 'error');
+            });
+            
+            socket.on('entity_state_changed', (data) => {
+                console.log('🔄 Entity state changed:', data);
+                // Update UI for specific entity if it's visible
+                updateEntityInUI(data);
+            });
+            
+            socket.on('entities_updated', (updateInfo) => {
+                console.log('🔄 Monitored entities updated:', updateInfo);
+                showNotification(`Entities updated: +${updateInfo.added.length} -${updateInfo.removed.length}`, 'info');
+            });
+            
+            socket.on('websocket_status', (status) => {
+                console.log('📡 WebSocket status:', status);
+                updateWebSocketStatus(status);
+            });
+        }
+
+        // Update entity in UI based on state change
+        function updateEntityInUI(stateChange) {
+            const { entity_id, new_state } = stateChange;
+            
+            // Update light circles for this entity
+            const lightElements = document.querySelectorAll(`[data-entity="${entity_id}"]`);
+            lightElements.forEach(element => {
+                // Clear all state classes first
+                element.classList.remove('on', 'off', 'unavailable');
+                
+                if (new_state.state === 'unavailable') {
+                    element.classList.add('unavailable');
+                    element.style.background = '';
+                    // Remove click event for unavailable lights
+                    element.onclick = null;
+                    element.style.cursor = 'not-allowed';
+                } else if (new_state.state === 'on') {
+                    element.classList.add('on');
+                    element.style.cursor = 'pointer';
+                    // Restore click event
+                    element.onclick = function() { openLightControl(entity_id); };
+                    // Update color if available
+                    if (new_state.attributes && new_state.attributes.rgb_color) {
+                        const [r, g, b] = new_state.attributes.rgb_color;
+                        element.style.background = `rgb(${r}, ${g}, ${b})`;
+                    }
+                } else {
+                    element.classList.add('off');
+                    element.style.background = '';
+                    element.style.cursor = 'pointer';
+                    // Restore click event
+                    element.onclick = function() { openLightControl(entity_id); };
+                }
+            });
+            
+            // Update status text if this entity is displayed
+            const statusElement = document.querySelector(`#status-${entity_id.replace('.', '-')}`);
+            if (statusElement) {
+                statusElement.textContent = new_state.state;
+            }
+        }
+
+        // Initialize the app
+        async function init() {
+            initSocket(); // Initialize Socket.IO connection
+            await loadStatus();
+            await loadMoods();
+            await loadRooms();
+            await loadWebSocketStatus();
+            
+            // Reduce polling frequency since we have real-time updates
+            setInterval(loadStatus, 60000); // Every minute instead of 30 seconds
+            setInterval(loadRooms, 300000); // Every 5 minutes instead of 1 minute
+            setInterval(loadWebSocketStatus, 30000); // Every 30 seconds instead of 15
+        }
+
+        // Load system status
+        async function loadStatus() {
+            try {
+                const response = await fetch('/api/status');
+                const status = await response.json();
+                
+                // Format weather with icon and proper text
+                const weatherIcon = getWeatherIcon(status.weather);
+                const weatherText = formatWeatherText(status.weather);
+                document.getElementById('weather').innerHTML = `${weatherIcon} ${weatherText}`;
+                
+                // Title case for time of day
+                document.getElementById('timeOfDay').textContent = toTitleCase(status.time_of_day);
+                
+                // Work hours with better formatting
+                document.getElementById('workHours').textContent = status.work_hours ? 'Yes' : 'No';
+                
+                // Holiday with title case
+                document.getElementById('holiday').textContent = status.holiday ? toTitleCase(status.holiday) : 'None';
+            } catch (error) {
+                console.error('Failed to load status:', error);
+            }
+        }
+
+        // Load WebSocket status
+        async function loadWebSocketStatus() {
+            try {
+                const response = await fetch('/api/websocket/health');
+                const health = await response.json();
+                updateWebSocketStatus(health);
+            } catch (error) {
+                console.error('Failed to load WebSocket status:', error);
+                updateWebSocketStatus({ connected: false, error: true });
+            }
+        }
+
+        // Update WebSocket status display (can be called from Socket.IO events)
+        function updateWebSocketStatus(health) {
+            const statusElement = document.getElementById('websocketStatus');
+            if (health.connected) {
+                statusElement.textContent = `Connected (${health.availableEntities}/${health.totalEntities} entities)`;
+                statusElement.style.color = '#4CAF50';
+            } else if (health.error) {
+                statusElement.textContent = 'Error';
+                statusElement.style.color = '#f44336';
+            } else {
+                statusElement.textContent = `Disconnected (${health.connectionAttempts || 0} attempts)`;
+                statusElement.style.color = '#f44336';
+            }
+        }
+
+        // Load available moods
+        async function loadMoods() {
+            try {
+                const response = await fetch('/api/moods');
+                moods = await response.json();
+            } catch (error) {
+                console.error('Failed to load moods:', error);
+            }
+        }
+
+        // Load rooms
+        async function loadRooms() {
+            try {
+                const response = await fetch('/api/rooms');
+                rooms = await response.json();
+                renderRooms();
+            } catch (error) {
+                console.error('Failed to load rooms:', error);
+                showNotification('Failed to load rooms', 'error');
+            }
+        }
+
+        // Render rooms grid
+        function renderRooms() {
+            const grid = document.getElementById('roomsGrid');
+            grid.innerHTML = '';
+
+            for (const [roomKey, room] of Object.entries(rooms)) {
+                if (room.light_count === 0) continue;
+
+                const roomCard = document.createElement('div');
+                roomCard.className = 'room-card';
+                
+                roomCard.innerHTML = `
+                    <div class="room-header">
+                        <div class="room-title">${room.name}</div>
+                        <div class="room-status">${room.lights_on}/${room.light_count} lights on</div>
+                    </div>
+                    
+                    <div class="lights-preview">
+                        ${room.lights_status.map(light => {
+                            const lightName = light.entity.replace(/^light\./, '').replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+                            const isUnavailable = light.state === 'unavailable';
+                            const clickHandler = isUnavailable ? '' : `onclick="openLightControl('${light.entity}', '${lightName}', '${roomKey}')"`;
+                            const backgroundColor = isUnavailable ? 'rgba(255,255,255,0.05)' : 
+                                                   (light.color ? `rgb(${light.color.join(',')})` : 'rgba(255,255,255,0.1)');
+                            
+                            return `<div class="light-dot ${light.state}" 
+                                        style="background-color: ${backgroundColor};"
+                                        title="${lightName}${isUnavailable ? ' (Unavailable)' : ''}"
+                                        ${clickHandler}
+                                        data-entity="${light.entity}"
+                                        data-name="${lightName}">
+                                    </div>`;
+                        }).join('')}
+                    </div>
+                    
+                    <div class="mood-selector">
+                        <select id="mood-${roomKey}" onchange="setMood('${roomKey}', this.value)">
+                            <option value="">Select a mood...</option>
+                            ${Object.entries(moods).filter(([key]) => key !== 'off').map(([key, mood]) => 
+                                `<option value="${key}">${mood.name}</option>`
+                            ).join('')}
+                        </select>
+                    </div>
+                    
+                    <div class="room-controls">
+                        <button class="btn small success" onclick="setMood('${roomKey}', 'bright')">💡 Bright</button>
+                        <button class="btn small primary" onclick="setMood('${roomKey}', 'off')">🌙 Off</button>
+                        <button class="btn small" onclick="randomColors('${roomKey}')">🎨 Random</button>
+                        <button class="btn small" onclick="aiProcess('${roomKey}')">🤖 AI</button>
+                    </div>
+                `;
+                
+                grid.appendChild(roomCard);
+            }
+        }
+
+        // Set mood for a room
+        async function setMood(roomKey, mood) {
+            if (!mood) return;
+            
+            try {
+                const response = await fetch(`/api/rooms/${roomKey}/mood`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ mood })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    showNotification(`${result.room} set to ${mood} mood`, 'success');
+                    await loadRooms();
+                } else {
+                    showNotification(`Failed to set mood: ${result.error}`, 'error');
+                }
+            } catch (error) {
+                showNotification(`Error setting mood: ${error.message}`, 'error');
+            }
+        }
+
+        // Set random colors for a room
+        async function randomColors(roomKey) {
+            try {
+                const response = await fetch(`/api/rooms/${roomKey}/random-colors`, {
+                    method: 'POST'
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    showNotification(`Random colors applied to ${result.room}`, 'success');
+                    await loadRooms();
+                } else {
+                    showNotification(`Failed to apply random colors: ${result.error}`, 'error');
+                }
+            } catch (error) {
+                showNotification(`Error applying random colors: ${error.message}`, 'error');
+            }
+        }
+
+        // AI process room
+        async function aiProcess(roomKey) {
+            try {
+                const response = await fetch(`/api/rooms/${roomKey}/ai-process`, {
+                    method: 'POST'
+                });
+                
+                const result = await response.json();
+                console.log('AI Process Result:', result);
+                
+                if (result.success) {
+                    // Show notification with the specific mood and reason
+                    const reasonText = result.reason ? ` (${result.reason})` : '';
+                    showNotification(`🤖 AI chose "${result.mood}" mood for ${result.room}${reasonText}`, 'success');
+                    
+                    // Refresh room status first
+                    await loadRooms();
+                    
+                    // Then update the mood dropdown to show the AI's choice
+                    // Wait a bit for the rooms to load
+                    setTimeout(() => {
+                        const moodSelect = document.getElementById(`mood-${roomKey}`);
+                        console.log('Trying to update dropdown for room:', roomKey);
+                        console.log('Dropdown element:', moodSelect);
+                        console.log('Setting mood to:', result.mood);
+                        
+                        if (moodSelect) {
+                            moodSelect.value = result.mood;
+                            console.log('Dropdown value after setting:', moodSelect.value);
+                        } else {
+                            console.error('Dropdown not found for room:', roomKey);
+                        }
+                    }, 100);
+                    
+                } else {
+                    showNotification(`Failed to process room: ${result.error}`, 'error');
+                }
+            } catch (error) {
+                showNotification(`Error processing room: ${error.message}`, 'error');
+            }
+        }
+
+        // Global light control
+        async function globalLights(action) {
+            try {
+                const response = await fetch(`/api/lights/${action}`, {
+                    method: 'POST'
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    showNotification(`All lights turned ${action}`, 'success');
+                    await loadRooms();
+                } else {
+                    showNotification(`Failed to turn lights ${action}: ${result.error}`, 'error');
+                }
+            } catch (error) {
+                showNotification(`Error controlling lights: ${error.message}`, 'error');
+            }
+        }
+
+        // Refresh all data
+        async function refreshAll() {
+            await loadStatus();
+            await loadRooms();
+            showNotification('Data refreshed', 'success');
+        }
+
+        // Show notification
+        function showNotification(message, type = 'success') {
+            const notification = document.getElementById('notification');
+            notification.textContent = message;
+            notification.className = `notification ${type} show`;
+            
+            setTimeout(() => {
+                notification.classList.remove('show');
+            }, 3000);
+        }
+
+        // Settings Modal Functions
+        let currentSettings = {};
+        let discoveredEntities = {
+            lights: [],
+            sensors: []
+        };
+        let selectedSuggestionIndex = -1;
+
+        async function openSettings() {
+            try {
+                // Load current settings from server
+                const response = await fetch('/api/settings');
+                currentSettings = await response.json();
+                
+                populateSettings();
+                document.getElementById('settingsModal').classList.add('show');
+            } catch (error) {
+                showNotification('Failed to load settings', 'error');
+                console.error('Settings load error:', error);
+            }
+        }
+
+        function closeSettings() {
+            document.getElementById('settingsModal').classList.remove('show');
+        }
+
+        function showSettingsTab(tabName) {
+            // Hide all sections
+            document.querySelectorAll('.settings-section').forEach(section => {
+                section.classList.remove('active');
+            });
+            
+            // Remove active from all tabs
+            document.querySelectorAll('.settings-tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            
+            // Show selected section and activate tab
+            document.getElementById(`settings-${tabName}`).classList.add('active');
+            event.target.classList.add('active');
+        }
+
+        function populateSettings() {
+            // Populate global sensors
+            document.getElementById('weatherEntity').value = currentSettings.global_sensors?.weather || '';
+            document.getElementById('holidayEntity').value = currentSettings.global_sensors?.holidays || '';
+            
+            // Populate weather to mood mappings
+            populateWeatherMoodGrid();
+            
+            // Populate time to mood mappings
+            populateTimeMoodGrid();
+            
+            // Populate room preferences
+            populateRoomPreferencesGrid();
+            
+            // Populate room configuration
+            populateRoomConfigGrid();
+        }
+
+        function populateWeatherMoodGrid() {
+            const grid = document.getElementById('weatherMoodGrid');
+            const weatherConditions = [
+                'sunny', 'clear', 'partlycloudy', 'cloudy', 'overcast', 
+                'rainy', 'drizzle', 'fog', 'snow', 'windy', 'stormy'
+            ];
+            
+            grid.innerHTML = weatherConditions.map(weather => {
+                const currentMood = currentSettings.weather_to_mood?.[weather] || '';
+                const weatherIcon = getWeatherIcon(weather);
+                const weatherText = formatWeatherText(weather);
+                return `
+                    <div class="setting-item">
+                        <div class="setting-label">${weatherIcon} ${weatherText}:</div>
+                        <div class="setting-control">
+                            <select id="weather-${weather}">
+                                <option value="">Select mood...</option>
+                                ${Object.entries(moods).filter(([key]) => key !== 'off').map(([key, mood]) => 
+                                    `<option value="${key}" ${key === currentMood ? 'selected' : ''}>${mood.name}</option>`
+                                ).join('')}
+                            </select>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function populateTimeMoodGrid() {
+            const grid = document.getElementById('timeMoodGrid');
+            const timeSlots = [
+                { key: 'morning', icon: '🌅', label: 'Morning' },
+                { key: 'afternoon', icon: '☀️', label: 'Afternoon' },
+                { key: 'evening', icon: '🌇', label: 'Evening' },
+                { key: 'night', icon: '🌙', label: 'Night' },
+                { key: 'late_night', icon: '🌃', label: 'Late Night' }
+            ];
+            
+            grid.innerHTML = timeSlots.map(timeSlot => {
+                const currentMood = currentSettings.time_to_mood?.[timeSlot.key] || '';
+                return `
+                    <div class="setting-item">
+                        <div class="setting-label">${timeSlot.icon} ${timeSlot.label}:</div>
+                        <div class="setting-control">
+                            <select id="time-${timeSlot.key}">
+                                <option value="">Select mood...</option>
+                                ${Object.entries(moods).filter(([key]) => key !== 'off').map(([key, mood]) => 
+                                    `<option value="${key}" ${key === currentMood ? 'selected' : ''}>${mood.name}</option>`
+                                ).join('')}
+                            </select>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function populateRoomPreferencesGrid() {
+            const grid = document.getElementById('roomPrefsGrid');
+            
+            grid.innerHTML = Object.entries(rooms).map(([roomKey, roomData]) => {
+                const roomPrefs = currentSettings.room_mood_preferences?.[roomKey] || {};
+                
+                return `
+                    <div class="room-pref-card">
+                        <h5>${roomData.name}</h5>
+                        
+                        <div class="setting-item">
+                            <div class="setting-label">Default Mood:</div>
+                            <div class="setting-control">
+                                <select id="room-${roomKey}-default">
+                                    <option value="">Use global default</option>
+                                    ${Object.entries(moods).filter(([key]) => key !== 'off').map(([key, mood]) => 
+                                        `<option value="${key}" ${key === roomPrefs.default ? 'selected' : ''}>${mood.name}</option>`
+                                    ).join('')}
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <div class="setting-item">
+                            <div class="setting-label">Work Hours Mood:</div>
+                            <div class="setting-control">
+                                <select id="room-${roomKey}-work_hours">
+                                    <option value="">Use default</option>
+                                    ${Object.entries(moods).filter(([key]) => key !== 'off').map(([key, mood]) => 
+                                        `<option value="${key}" ${key === roomPrefs.work_hours ? 'selected' : ''}>${mood.name}</option>`
+                                    ).join('')}
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <div class="setting-item">
+                            <div class="setting-label">Morning Mood:</div>
+                            <div class="setting-control">
+                                <select id="room-${roomKey}-morning">
+                                    <option value="">Use global time mapping</option>
+                                    ${Object.entries(moods).filter(([key]) => key !== 'off').map(([key, mood]) => 
+                                        `<option value="${key}" ${key === roomPrefs.morning ? 'selected' : ''}>${mood.name}</option>`
+                                    ).join('')}
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <div class="setting-item">
+                            <div class="setting-label">Evening Mood:</div>
+                            <div class="setting-control">
+                                <select id="room-${roomKey}-evening">
+                                    <option value="">Use global time mapping</option>
+                                    ${Object.entries(moods).filter(([key]) => key !== 'off').map(([key, mood]) => 
+                                        `<option value="${key}" ${key === roomPrefs.evening ? 'selected' : ''}>${mood.name}</option>`
+                                    ).join('')}
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <div class="override-section">
+                            <h6>Weather Overrides:</h6>
+                            <div class="setting-item">
+                                <div class="setting-label">Sunny Override:</div>
+                                <div class="setting-control">
+                                    <select id="room-${roomKey}-override-sunny">
+                                        <option value="">No override</option>
+                                        ${Object.entries(moods).filter(([key]) => key !== 'off').map(([key, mood]) => 
+                                            `<option value="${key}" ${key === roomPrefs.override_weather?.sunny ? 'selected' : ''}>${mood.name}</option>`
+                                        ).join('')}
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="setting-item">
+                                <div class="setting-label">Rainy Override:</div>
+                                <div class="setting-control">
+                                    <select id="room-${roomKey}-override-rainy">
+                                        <option value="">No override</option>
+                                        ${Object.entries(moods).filter(([key]) => key !== 'off').map(([key, mood]) => 
+                                            `<option value="${key}" ${key === roomPrefs.override_weather?.rainy ? 'selected' : ''}>${mood.name}</option>`
+                                        ).join('')}
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function populateRoomConfigGrid() {
+            const grid = document.getElementById('roomConfigGrid');
+            
+            grid.innerHTML = Object.entries(rooms).map(([roomKey, roomData]) => {
+                return createRoomConfigCard(roomKey, roomData);
+            }).join('');
+        }
+
+        function createRoomConfigCard(roomKey, roomData) {
+            const lights = roomData.lights || [];
+            const sensors = roomData.sensors || {};
+            
+            return `
+                <div class="room-config-card" id="room-config-${roomKey}">
+                    <div class="room-config-header">
+                        <h5>${roomData.name}</h5>
+                        <div class="room-config-actions">
+                            <button class="btn" onclick="editRoomName('${roomKey}')">✏️ Edit Name</button>
+                            <button class="btn danger" onclick="deleteRoom('${roomKey}')">🗑️ Delete</button>
+                        </div>
+                    </div>
+                    
+                    <div class="room-config-content">
+                        <!-- Lights Section -->
+                        <div class="config-section">
+                            <h6>💡 Lights (${lights.length})</h6>
+                            <div class="entity-list">
+                                ${lights.map(light => `
+                                    <div class="entity-item">
+                                        <span class="entity-name">${light}</span>
+                                        <button class="entity-remove" onclick="removeEntityFromRoom('${roomKey}', 'lights', '${light}')">Remove</button>
+                                    </div>
+                                `).join('')}
+                                ${lights.length === 0 ? '<div style="color: rgba(255,255,255,0.5); text-align: center; padding: 20px;">No lights configured</div>' : ''}
+                            </div>
+                            
+                            <div class="add-entity-section">
+                                <div class="add-entity-form">
+                                    <div class="autocomplete-container">
+                                        <input type="text" id="new-light-${roomKey}" placeholder="light.entity_name" 
+                                               oninput="handleAutocomplete(this, 'lights')" 
+                                               onkeydown="handleAutocompleteKeydown(event, this)" />
+                                        <div class="autocomplete-suggestions" id="suggestions-new-light-${roomKey}"></div>
+                                    </div>
+                                    <button class="btn success" onclick="addEntityToRoom('${roomKey}', 'lights', 'new-light-${roomKey}')">Add Light</button>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Sensors Section -->
+                        <div class="config-section">
+                            <h6>🌡️ Sensors (${Object.keys(sensors).length})</h6>
+                            <div class="entity-list">
+                                ${Object.entries(sensors).map(([sensorType, entity]) => `
+                                    <div class="entity-item">
+                                        <span class="entity-name">${sensorType}: ${entity}</span>
+                                        <button class="entity-remove" onclick="removeSensorFromRoom('${roomKey}', '${sensorType}')">Remove</button>
+                                    </div>
+                                `).join('')}
+                                ${Object.keys(sensors).length === 0 ? '<div style="color: rgba(255,255,255,0.5); text-align: center; padding: 20px;">No sensors configured</div>' : ''}
+                            </div>
+                            
+                            <div class="add-entity-section">
+                                <div class="add-entity-form" style="margin-bottom: 10px;">
+                                    <select id="sensor-type-${roomKey}" style="flex: 0 0 auto; width: 120px; margin-right: 10px;">
+                                        <option value="temperature">Temperature</option>
+                                        <option value="humidity">Humidity</option>
+                                        <option value="motion">Motion</option>
+                                        <option value="occupancy">Occupancy</option>
+                                        <option value="brightness">Brightness</option>
+                                    </select>
+                                    <div class="autocomplete-container">
+                                        <input type="text" id="new-sensor-${roomKey}" placeholder="sensor.entity_name" 
+                                               oninput="handleAutocomplete(this, 'sensors')" 
+                                               onkeydown="handleAutocompleteKeydown(event, this)" />
+                                        <div class="autocomplete-suggestions" id="suggestions-new-sensor-${roomKey}"></div>
+                                    </div>
+                                    <button class="btn success" onclick="addSensorToRoom('${roomKey}')">Add Sensor</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        async function addNewRoom() {
+            const roomName = prompt('Enter room name:');
+            if (!roomName) return;
+            
+            const roomKey = roomName.toLowerCase().replace(/[^a-z0-9]/g, '_');
+            
+            if (rooms[roomKey]) {
+                showNotification('Room already exists!', 'error');
+                return;
+            }
+            
+            const newRoom = {
+                name: roomName,
+                lights: [],
+                sensors: {},
+                rules: {
+                    description: `User-created room: ${roomName}`,
+                    priority: "normal"
+                }
+            };
+            
+            try {
+                const response = await fetch('/api/rooms', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        roomKey: roomKey,
+                        roomData: newRoom
+                    })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    showNotification(`Room "${roomName}" added successfully!`, 'success');
+                    // Update local rooms data
+                    rooms[roomKey] = newRoom;
+                    populateRoomConfigGrid();
+                } else {
+                    showNotification(`Failed to add room: ${result.error}`, 'error');
+                }
+            } catch (error) {
+                showNotification(`Error adding room: ${error.message}`, 'error');
+            }
+        }
+
+        async function deleteRoom(roomKey) {
+            const roomName = rooms[roomKey]?.name;
+            if (!confirm(`Are you sure you want to delete "${roomName}"? This cannot be undone.`)) {
+                return;
+            }
+            
+            try {
+                const response = await fetch(`/api/rooms/${roomKey}`, {
+                    method: 'DELETE'
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    showNotification(`Room "${roomName}" deleted successfully!`, 'success');
+                    // Update local rooms data
+                    delete rooms[roomKey];
+                    populateRoomConfigGrid();
+                } else {
+                    showNotification(`Failed to delete room: ${result.error}`, 'error');
+                }
+            } catch (error) {
+                showNotification(`Error deleting room: ${error.message}`, 'error');
+            }
+        }
+
+        async function editRoomName(roomKey) {
+            const currentName = rooms[roomKey]?.name;
+            const newName = prompt('Enter new room name:', currentName);
+            
+            if (!newName || newName === currentName) return;
+            
+            try {
+                const response = await fetch(`/api/rooms/${roomKey}/name`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ name: newName })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    showNotification(`Room renamed to "${newName}"!`, 'success');
+                    // Update local rooms data
+                    rooms[roomKey].name = newName;
+                    populateRoomConfigGrid();
+                } else {
+                    showNotification(`Failed to rename room: ${result.error}`, 'error');
+                }
+            } catch (error) {
+                showNotification(`Error renaming room: ${error.message}`, 'error');
+            }
+        }
+
+        async function addEntityToRoom(roomKey, entityType, inputId) {
+            const input = document.getElementById(inputId);
+            const entity = input.value.trim();
+            
+            if (!entity) {
+                showNotification('Please enter an entity name', 'error');
+                return;
+            }
+            
+            if (!entity.startsWith(`${entityType === 'lights' ? 'light' : 'sensor'}.`)) {
+                showNotification(`Entity must start with "${entityType === 'lights' ? 'light' : 'sensor'}."`, 'error');
+                return;
+            }
+            
+            try {
+                const response = await fetch(`/api/rooms/${roomKey}/${entityType}`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ entity: entity })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    showNotification(`${entityType === 'lights' ? 'Light' : 'Entity'} added successfully!`, 'success');
+                    // Update local rooms data
+                    if (entityType === 'lights') {
+                        rooms[roomKey].lights = rooms[roomKey].lights || [];
+                        rooms[roomKey].lights.push(entity);
+                    }
+                    input.value = '';
+                    populateRoomConfigGrid();
+                } else {
+                    showNotification(`Failed to add ${entityType}: ${result.error}`, 'error');
+                }
+            } catch (error) {
+                showNotification(`Error adding ${entityType}: ${error.message}`, 'error');
+            }
+        }
+
+        async function removeEntityFromRoom(roomKey, entityType, entity) {
+            try {
+                const response = await fetch(`/api/rooms/${roomKey}/${entityType}/${encodeURIComponent(entity)}`, {
+                    method: 'DELETE'
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    showNotification(`${entityType === 'lights' ? 'Light' : 'Entity'} removed successfully!`, 'success');
+                    // Update local rooms data
+                    if (entityType === 'lights') {
+                        rooms[roomKey].lights = rooms[roomKey].lights.filter(l => l !== entity);
+                    }
+                    populateRoomConfigGrid();
+                } else {
+                    showNotification(`Failed to remove ${entityType}: ${result.error}`, 'error');
+                }
+            } catch (error) {
+                showNotification(`Error removing ${entityType}: ${error.message}`, 'error');
+            }
+        }
+
+        async function addSensorToRoom(roomKey) {
+            const sensorType = document.getElementById(`sensor-type-${roomKey}`).value;
+            const entity = document.getElementById(`new-sensor-${roomKey}`).value.trim();
+            
+            if (!entity) {
+                showNotification('Please enter a sensor entity name', 'error');
+                return;
+            }
+            
+            if (!entity.startsWith('sensor.')) {
+                showNotification('Sensor entity must start with "sensor."', 'error');
+                return;
+            }
+            
+            try {
+                const response = await fetch(`/api/rooms/${roomKey}/sensors`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ 
+                        sensorType: sensorType,
+                        entity: entity 
+                    })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    showNotification(`${sensorType} sensor added successfully!`, 'success');
+                    // Update local rooms data
+                    rooms[roomKey].sensors = rooms[roomKey].sensors || {};
+                    rooms[roomKey].sensors[sensorType] = entity;
+                    document.getElementById(`new-sensor-${roomKey}`).value = '';
+                    populateRoomConfigGrid();
+                } else {
+                    showNotification(`Failed to add sensor: ${result.error}`, 'error');
+                }
+            } catch (error) {
+                showNotification(`Error adding sensor: ${error.message}`, 'error');
+            }
+        }
+
+        async function removeSensorFromRoom(roomKey, sensorType) {
+            try {
+                const response = await fetch(`/api/rooms/${roomKey}/sensors/${sensorType}`, {
+                    method: 'DELETE'
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    showNotification(`${sensorType} sensor removed successfully!`, 'success');
+                    // Update local rooms data
+                    delete rooms[roomKey].sensors[sensorType];
+                    populateRoomConfigGrid();
+                } else {
+                    showNotification(`Failed to remove sensor: ${result.error}`, 'error');
+                }
+            } catch (error) {
+                showNotification(`Error removing sensor: ${error.message}`, 'error');
+            }
+        }
+
+        async function discoverEntities() {
+            try {
+                showNotification('Discovering entities from Home Assistant...', 'success');
+                
+                const response = await fetch('/api/discover-entities');
+                const result = await response.json();
+                
+                if (result.success) {
+                    // Store discovered entities for autocomplete
+                    discoveredEntities.lights = result.lights;
+                    discoveredEntities.sensors = result.sensors;
+                    
+                    const lightCount = result.lights.length;
+                    const sensorCount = result.sensors.length;
+                    
+                    showNotification(`Found ${lightCount} lights and ${sensorCount} sensors! Autocomplete is now active.`, 'success');
+                    console.log('Discovered Lights:', result.lights);
+                    console.log('Discovered Sensors:', result.sensors);
+                } else {
+                    showNotification(`Discovery failed: ${result.error}`, 'error');
+                }
+            } catch (error) {
+                showNotification(`Error during discovery: ${error.message}`, 'error');
+            }
+        }
+
+        // Autocomplete functionality
+        function handleAutocomplete(input, entityType) {
+            const query = input.value.toLowerCase();
+            const suggestionsContainer = document.getElementById(`suggestions-${input.id}`);
+            
+            if (query.length < 2) {
+                hideSuggestions(suggestionsContainer);
+                return;
+            }
+            
+            const entities = discoveredEntities[entityType] || [];
+            const filteredEntities = entities.filter(entity => 
+                entity.entity_id.toLowerCase().includes(query) ||
+                (entity.name && entity.name.toLowerCase().includes(query))
+            ).slice(0, 10); // Limit to 10 suggestions
+            
+            if (filteredEntities.length === 0) {
+                hideSuggestions(suggestionsContainer);
+                return;
+            }
+            
+            showSuggestions(suggestionsContainer, filteredEntities, input);
+        }
+
+        function showSuggestions(container, entities, input) {
+            container.innerHTML = entities.map((entity, index) => {
+                const displayName = entity.name && entity.name !== entity.entity_id 
+                    ? entity.name 
+                    : entity.entity_id.replace(/^(light|sensor)\./, '').replace(/_/g, ' ');
+                
+                return `
+                    <div class="autocomplete-item" data-entity="${entity.entity_id}" data-index="${index}"
+                         onclick="selectSuggestion('${entity.entity_id}', '${input.id}', '${container.id}')">
+                        <div>${entity.entity_id}</div>
+                        <div class="autocomplete-meta">${displayName}</div>
+                    </div>
+                `;
+            }).join('');
+            
+            container.classList.add('show');
+            selectedSuggestionIndex = -1;
+        }
+
+        function hideSuggestions(container) {
+            container.classList.remove('show');
+            selectedSuggestionIndex = -1;
+        }
+
+        function selectSuggestion(entityId, inputId, containerId) {
+            document.getElementById(inputId).value = entityId;
+            hideSuggestions(document.getElementById(containerId));
+        }
+
+        function handleAutocompleteKeydown(event, input) {
+            const suggestionsContainer = document.getElementById(`suggestions-${input.id}`);
+            const suggestions = suggestionsContainer.querySelectorAll('.autocomplete-item');
+            
+            if (!suggestionsContainer.classList.contains('show')) {
+                return;
+            }
+            
+            switch (event.key) {
+                case 'ArrowDown':
+                    event.preventDefault();
+                    selectedSuggestionIndex = Math.min(selectedSuggestionIndex + 1, suggestions.length - 1);
+                    updateSuggestionSelection(suggestions);
+                    break;
+                    
+                case 'ArrowUp':
+                    event.preventDefault();
+                    selectedSuggestionIndex = Math.max(selectedSuggestionIndex - 1, -1);
+                    updateSuggestionSelection(suggestions);
+                    break;
+                    
+                case 'Enter':
+                    event.preventDefault();
+                    if (selectedSuggestionIndex >= 0 && suggestions[selectedSuggestionIndex]) {
+                        const entityId = suggestions[selectedSuggestionIndex].dataset.entity;
+                        selectSuggestion(entityId, input.id, suggestionsContainer.id);
+                    }
+                    break;
+                    
+                case 'Escape':
+                    hideSuggestions(suggestionsContainer);
+                    break;
+            }
+        }
+
+        function updateSuggestionSelection(suggestions) {
+            suggestions.forEach((suggestion, index) => {
+                suggestion.classList.toggle('selected', index === selectedSuggestionIndex);
+            });
+        }
+
+        // Close suggestions when clicking outside
+        document.addEventListener('click', function(event) {
+            if (!event.target.closest('.autocomplete-container')) {
+                document.querySelectorAll('.autocomplete-suggestions').forEach(container => {
+                    hideSuggestions(container);
+                });
+            }
+        });
+
+        async function saveSettings() {
+            try {
+                // Collect all settings from the form
+                const newSettings = {
+                    global_sensors: {
+                        weather: document.getElementById('weatherEntity').value,
+                        holidays: document.getElementById('holidayEntity').value
+                    },
+                    weather_to_mood: {},
+                    time_to_mood: {},
+                    room_mood_preferences: {}
+                };
+                
+                // Collect weather mappings
+                ['sunny', 'clear', 'partlycloudy', 'cloudy', 'overcast', 'rainy', 'drizzle', 'fog', 'snow', 'windy', 'stormy'].forEach(weather => {
+                    const value = document.getElementById(`weather-${weather}`).value;
+                    if (value) newSettings.weather_to_mood[weather] = value;
+                });
+                
+                // Collect time mappings
+                ['morning', 'afternoon', 'evening', 'night', 'late_night'].forEach(timeSlot => {
+                    const value = document.getElementById(`time-${timeSlot}`).value;
+                    if (value) newSettings.time_to_mood[timeSlot] = value;
+                });
+                
+                // Collect room preferences
+                Object.keys(rooms).forEach(roomKey => {
+                    const roomPrefs = {};
+                    
+                    const defaultMood = document.getElementById(`room-${roomKey}-default`).value;
+                    if (defaultMood) roomPrefs.default = defaultMood;
+                    
+                    const workHours = document.getElementById(`room-${roomKey}-work_hours`).value;
+                    if (workHours) roomPrefs.work_hours = workHours;
+                    
+                    const morning = document.getElementById(`room-${roomKey}-morning`).value;
+                    if (morning) roomPrefs.morning = morning;
+                    
+                    const evening = document.getElementById(`room-${roomKey}-evening`).value;
+                    if (evening) roomPrefs.evening = evening;
+                    
+                    // Weather overrides
+                    const sunnyOverride = document.getElementById(`room-${roomKey}-override-sunny`).value;
+                    const rainyOverride = document.getElementById(`room-${roomKey}-override-rainy`).value;
+                    
+                    if (sunnyOverride || rainyOverride) {
+                        roomPrefs.override_weather = {};
+                        if (sunnyOverride) roomPrefs.override_weather.sunny = sunnyOverride;
+                        if (rainyOverride) roomPrefs.override_weather.rainy = rainyOverride;
+                    }
+                    
+                    if (Object.keys(roomPrefs).length > 0) {
+                        newSettings.room_mood_preferences[roomKey] = roomPrefs;
+                    }
+                });
+                
+                // Save to server
+                const response = await fetch('/api/settings', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(newSettings)
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    showNotification('Settings saved successfully! 🎉', 'success');
+                    closeSettings();
+                    // Reload rooms and status to reflect changes
+                    await loadRooms();
+                    await loadStatus();
+                } else {
+                    showNotification(`Failed to save settings: ${result.error}`, 'error');
+                }
+            } catch (error) {
+                showNotification('Error saving settings', 'error');
+                console.error('Settings save error:', error);
+            }
+        }
+
+        async function resetSettings() {
+            if (confirm('Are you sure you want to reset all settings to defaults? This cannot be undone.')) {
+                try {
+                    const response = await fetch('/api/settings/reset', {
+                        method: 'POST'
+                    });
+                    
+                    const result = await response.json();
+                    
+                    if (result.success) {
+                        showNotification('Settings reset to defaults 🔄', 'success');
+                        // Reload settings
+                        await openSettings();
+                    } else {
+                        showNotification(`Failed to reset settings: ${result.error}`, 'error');
+                    }
+                } catch (error) {
+                    showNotification('Error resetting settings', 'error');
+                    console.error('Settings reset error:', error);
+                }
+            }
+        }
+
+        // Light Control Modal Functions
+        let currentLightEntity = '';
+        let currentRoomKey = '';
+
+        function openLightControl(entity, name, roomKey) {
+            // Check if entity is unavailable and prevent opening modal
+            const lightElement = document.querySelector(`[data-entity="${entity}"]`);
+            if (lightElement && lightElement.classList.contains('unavailable')) {
+                showNotification(`${name} is currently unavailable`, 'error');
+                return;
+            }
+            
+            currentLightEntity = entity;
+            currentRoomKey = roomKey;
+            
+            document.getElementById('lightModalTitle').textContent = name;
+            document.getElementById('lightModal').classList.add('show');
+            
+            // Get current light state and populate controls
+            fetch(`/api/lights/${entity}/state`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.state === 'on') {
+                        const brightness = data.attributes?.brightness || 128;
+                        const brightnessPercent = Math.round((brightness / 255) * 100);
+                        document.getElementById('lightBrightness').value = brightnessPercent;
+                        document.getElementById('brightnessValue').textContent = brightnessPercent;
+                        
+                        if (data.attributes?.rgb_color) {
+                            const [r, g, b] = data.attributes.rgb_color;
+                            const hex = `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1)}`;
+                            document.getElementById('lightColor').value = hex;
+                        }
+                    }
+                })
+                .catch(error => console.error('Error getting light state:', error));
+        }
+
+        function closeLightControl() {
+            document.getElementById('lightModal').classList.remove('show');
+        }
+
+        function updateBrightnessDisplay(value) {
+            document.getElementById('brightnessValue').textContent = value;
+        }
+
+        async function applyLightSettings() {
+            const brightness = document.getElementById('lightBrightness').value;
+            const color = document.getElementById('lightColor').value;
+            
+            // Convert hex color to RGB
+            const r = parseInt(color.substr(1, 2), 16);
+            const g = parseInt(color.substr(3, 2), 16);
+            const b = parseInt(color.substr(5, 2), 16);
+            
+            try {
+                const response = await fetch(`/api/lights/${currentLightEntity}/control`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        state: 'on',
+                        brightness: Math.round((brightness / 100) * 255),
+                        rgb_color: [r, g, b]
+                    })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    showNotification(`Light settings applied to ${document.getElementById('lightModalTitle').textContent}`, 'success');
+                    closeLightControl();
+                    await loadRooms(); // Refresh room status
+                } else {
+                    showNotification(`Failed to apply settings: ${result.error}`, 'error');
+                }
+            } catch (error) {
+                showNotification(`Error applying settings: ${error.message}`, 'error');
+            }
+        }
+
+        async function toggleLight() {
+            try {
+                const response = await fetch(`/api/lights/${currentLightEntity}/toggle`, {
+                    method: 'POST'
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    showNotification(`Light toggled: ${document.getElementById('lightModalTitle').textContent}`, 'success');
+                    closeLightControl();
+                    await loadRooms(); // Refresh room status
+                } else {
+                    showNotification(`Failed to toggle light: ${result.error}`, 'error');
+                }
+            } catch (error) {
+                showNotification(`Error toggling light: ${error.message}`, 'error');
+            }
+        }
+
+        // Initialize when page loads
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+
+    <!-- Settings Modal -->
+    <div id="settingsModal" class="modal settings-modal">
+        <div class="modal-content">
+            <button class="close-modal" onclick="closeSettings()">&times;</button>
+            <div class="modal-header">
+                <h3>⚙️ AI Lighting Settings</h3>
+            </div>
+            
+            <div class="settings-tabs">
+                <button class="settings-tab active" onclick="showSettingsTab('general')">🌐 General</button>
+                <button class="settings-tab" onclick="showSettingsTab('weather')">🌤️ Weather Mapping</button>
+                <button class="settings-tab" onclick="showSettingsTab('time')">🕐 Time Mapping</button>
+                <button class="settings-tab" onclick="showSettingsTab('rooms')">🎨 Room Preferences</button>
+                <button class="settings-tab" onclick="showSettingsTab('config')">🏠 Room Configuration</button>
+            </div>
+            
+            <!-- General Settings -->
+            <div id="settings-general" class="settings-section active">
+                <div class="settings-group">
+                    <h4>🌐 Global Sensors</h4>
+                    <div class="setting-item">
+                        <div class="setting-label">🌤️ Weather Entity:</div>
+                        <div class="setting-control">
+                            <input type="text" id="weatherEntity" placeholder="weather.entity_name">
+                        </div>
+                    </div>
+                    <div class="setting-item">
+                        <div class="setting-label">📅 Holiday Calendar Entity:</div>
+                        <div class="setting-control">
+                            <input type="text" id="holidayEntity" placeholder="calendar.holidays">
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Weather to Mood Mapping -->
+            <div id="settings-weather" class="settings-section">
+                <div class="settings-group">
+                    <h4>🌤️ Weather to Mood Mapping</h4>
+                    <p style="color: rgba(255,255,255,0.7); margin-bottom: 15px;">Configure which mood to use for each weather condition</p>
+                    <div class="weather-mood-grid" id="weatherMoodGrid">
+                        <!-- Weather mappings will be populated here -->
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Time to Mood Mapping -->
+            <div id="settings-time" class="settings-section">
+                <div class="settings-group">
+                    <h4>🕐 Time to Mood Mapping</h4>
+                    <p style="color: rgba(255,255,255,0.7); margin-bottom: 15px;">Configure which mood to use for each time of day</p>
+                    <div class="time-mood-grid" id="timeMoodGrid">
+                        <!-- Time mappings will be populated here -->
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Room Preferences -->
+            <div id="settings-rooms" class="settings-section">
+                <div class="settings-group">
+                    <h4>🏠 Room-Specific Preferences</h4>
+                    <p style="color: rgba(255,255,255,0.7); margin-bottom: 15px;">Override default behavior for specific rooms</p>
+                    <div class="room-prefs-grid" id="roomPrefsGrid">
+                        <!-- Room preferences will be populated here -->
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Room Configuration -->
+            <div id="settings-config" class="settings-section">
+                <div class="settings-group">
+                    <h4>🏗️ Room Configuration</h4>
+                    <p style="color: rgba(255,255,255,0.7); margin-bottom: 15px;">Add, edit, or remove rooms and their associated lights and sensors</p>
+                    
+                    <div style="margin-bottom: 20px;">
+                        <button class="btn success" onclick="addNewRoom()">➕ Add New Room</button>
+                        <button class="btn" onclick="discoverEntities()">🔍 Discover Entities</button>
+                    </div>
+                    
+                    <div class="room-config-grid" id="roomConfigGrid">
+                        <!-- Room configurations will be populated here -->
+                    </div>
+                </div>
+            </div>
+            
+            <div class="modal-actions">
+                <button class="btn success" onclick="saveSettings()">💾 Save Settings</button>
+                <button class="btn" onclick="resetSettings()">🔄 Reset to Defaults</button>
+                <button class="btn" onclick="closeSettings()">❌ Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Light Control Modal -->
+    <div id="lightModal" class="modal">
+        <div class="modal-content">
+            <button class="close-modal" onclick="closeLightControl()">&times;</button>
+            <div class="modal-header">
+                <h3 id="lightModalTitle">Light Control</h3>
+            </div>
+            
+            <div class="control-group">
+                <label for="lightBrightness">Brightness: <span id="brightnessValue">50</span>%</label>
+                <input type="range" id="lightBrightness" min="1" max="100" value="50" 
+                       oninput="updateBrightnessDisplay(this.value)">
+            </div>
+            
+            <div class="control-group">
+                <label for="lightColor">Color:</label>
+                <input type="color" id="lightColor" value="#ffffff">
+            </div>
+            
+            <div class="modal-actions">
+                <button class="btn success" onclick="applyLightSettings()">✅ Apply</button>
+                <button class="btn" onclick="toggleLight()">🔄 Toggle On/Off</button>
+                <button class="btn" onclick="closeLightControl()">❌ Cancel</button>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
