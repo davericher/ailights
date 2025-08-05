@@ -177,6 +177,9 @@ class HomeAssistantWebSocket extends EventEmitter {
                         });
                     }
                 }
+                if (room.camera) {
+                    entities.add(room.camera);
+                }
             });
             
             return Array.from(entities);

@@ -219,6 +219,60 @@ app.get('/api/rooms', async (req, res) => {
     }
 });
 
+// Get available camera entities
+app.get('/api/entities/cameras', async (req, res) => {
+    try {
+        // Get camera entities from Home Assistant
+        const response = await fetch(`${HA_URL}/api/states`, { headers: HEADERS });
+        
+        if (!response.ok) {
+            throw new Error(`Failed to fetch entities: ${response.status}`);
+        }
+        
+        const entities = await response.json();
+        const cameras = entities
+            .filter(entity => entity.entity_id.startsWith('camera.'))
+            .map(entity => ({
+                entity_id: entity.entity_id,
+                name: entity.attributes?.friendly_name || entity.entity_id,
+                state: entity.state
+            }))
+            .sort((a, b) => a.name.localeCompare(b.name));
+        
+        res.json(cameras);
+    } catch (error) {
+        console.error('❌ Get camera entities error:', error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// Get camera image
+app.get('/api/camera/:entityId/image', async (req, res) => {
+    try {
+        const { entityId } = req.params;
+        
+        // Get camera image from Home Assistant
+        const imageResponse = await fetch(`${HA_URL}/api/camera_proxy/${entityId}`, { 
+            headers: HEADERS 
+        });
+        
+        if (!imageResponse.ok) {
+            throw new Error(`Failed to fetch camera image: ${imageResponse.status}`);
+        }
+        
+        // Forward the image response
+        res.setHeader('Content-Type', imageResponse.headers.get('content-type') || 'image/jpeg');
+        res.setHeader('Cache-Control', 'no-cache');
+        
+        const imageBuffer = await imageResponse.arrayBuffer();
+        res.send(Buffer.from(imageBuffer));
+        
+    } catch (error) {
+        console.error('❌ Get camera image error:', error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
 // Get available moods
 app.get('/api/moods', (req, res) => {
     res.json(MOODS_CONFIG.moods);
@@ -1048,6 +1102,33 @@ app.put('/api/rooms/:roomKey/name', async (req, res) => {
     }
 });
 
+// Update room camera
+app.put('/api/rooms/:roomKey/camera', async (req, res) => {
+    try {
+        const { roomKey } = req.params;
+        const { camera } = req.body;
+        
+        if (!ROOMS_CONFIG.rooms[roomKey]) {
+            return res.status(404).json({ error: 'Room not found' });
+        }
+        
+        if (camera) {
+            ROOMS_CONFIG.rooms[roomKey].camera = camera;
+            console.log(`📷 Set camera for room ${roomKey}: ${camera}`);
+        } else {
+            delete ROOMS_CONFIG.rooms[roomKey].camera;
+            console.log(`📷 Removed camera for room ${roomKey}`);
+        }
+        
+        saveRoomsAndRefreshSubscriptions();
+        
+        res.json({ success: true, message: 'Room camera updated successfully' });
+    } catch (error) {
+        console.error('❌ Update room camera error:', error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
 // Add light to room
 app.post('/api/rooms/:roomKey/lights', async (req, res) => {
     try {
@@ -1201,10 +1282,20 @@ app.get('/api/discover-entities', async (req, res) => {
                 type: 'binary_sensor'
             }));
 
+        const cameras = entities
+            .filter(entity => entity.entity_id.startsWith('camera.'))
+            .map(entity => ({
+                entity_id: entity.entity_id,
+                name: entity.attributes.friendly_name || entity.entity_id,
+                friendly_name: entity.attributes.friendly_name || entity.entity_id,
+                state: entity.state,
+                type: 'camera'
+            }));
+
         // Combine all entities for convenience
-        const allEntities = [...lights, ...sensors, ...weather, ...calendars, ...binary_sensors];
+        const allEntities = [...lights, ...sensors, ...weather, ...calendars, ...binary_sensors, ...cameras];
         
-        console.log(`🔍 Discovered ${lights.length} lights, ${sensors.length} sensors, ${weather.length} weather, ${calendars.length} calendars, ${binary_sensors.length} binary_sensors`);
+        console.log(`🔍 Discovered ${lights.length} lights, ${sensors.length} sensors, ${weather.length} weather, ${calendars.length} calendars, ${binary_sensors.length} binary_sensors, ${cameras.length} cameras`);
         res.json({ 
             success: true, 
             lights: lights,
@@ -1212,6 +1303,7 @@ app.get('/api/discover-entities', async (req, res) => {
             weather: weather,
             calendars: calendars,
             binary_sensors: binary_sensors,
+            cameras: cameras,
             all: allEntities
         });
     } catch (error) {

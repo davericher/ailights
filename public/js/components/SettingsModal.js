@@ -72,6 +72,7 @@ const SettingsModal = {
         const motionEntities = computed(() => availableEntities.value.filter(e => e.type === 'binary_sensor' && e.device_class === 'motion'));
         const occupancyEntities = computed(() => availableEntities.value.filter(e => e.type === 'binary_sensor' && (e.device_class === 'occupancy' || e.device_class === 'motion')));
         const holidayEntities = computed(() => availableEntities.value.filter(e => e.type === 'calendar'));
+        const cameraEntities = computed(() => availableEntities.value.filter(e => e.type === 'camera'));
 
         const initializeState = async () => {
             emit('debug', '=== SettingsModal: initializeState() CALLED ===');
@@ -273,13 +274,14 @@ const SettingsModal = {
                         ...(result.temperature || []).map(temp => ({ ...temp, type: 'temperature' })),
                         ...(result.humidity || []).map(humidity => ({ ...humidity, type: 'humidity' })),
                         ...(result.motion || []).map(motion => ({ ...motion, type: 'motion' })),
-                        ...(result.binary_sensors || []).map(binary => ({ ...binary, type: 'binary_sensor' }))
+                        ...(result.binary_sensors || []).map(binary => ({ ...binary, type: 'binary_sensor' })),
+                        ...(result.cameras || []).map(camera => ({ ...camera, type: 'camera' }))
                     ];
                     
-                    emit('debug', `SettingsModal: Loaded ${result.lights.length} lights, ${result.sensors.length} sensors, ${result.weather.length} weather, ${result.calendars.length} calendars, ${(result.temperature || []).length} temperature, ${(result.humidity || []).length} humidity, ${(result.motion || []).length} motion, ${(result.binary_sensors || []).length} binary_sensors`);
+                    emit('debug', `SettingsModal: Loaded ${result.lights.length} lights, ${result.sensors.length} sensors, ${result.weather.length} weather, ${result.calendars.length} calendars, ${(result.temperature || []).length} temperature, ${(result.humidity || []).length} humidity, ${(result.motion || []).length} motion, ${(result.binary_sensors || []).length} binary_sensors, ${(result.cameras || []).length} cameras`);
                     
                     if (window.showNotification) {
-                        window.showNotification(`Found ${result.lights.length} lights, ${result.sensors.length} sensors, ${result.weather.length} weather, ${result.calendars.length} calendars, and ${(result.temperature || []).length + (result.humidity || []).length + (result.motion || []).length + (result.binary_sensors || []).length} additional entities! Autocomplete is now active.`, 'success');
+                        window.showNotification(`Found ${result.lights.length} lights, ${result.sensors.length} sensors, ${result.weather.length} weather, ${result.calendars.length} calendars, ${(result.cameras || []).length} cameras, and ${(result.temperature || []).length + (result.humidity || []).length + (result.motion || []).length + (result.binary_sensors || []).length} additional entities! Autocomplete is now active.`, 'success');
                     }
                 } else {
                     throw new Error(result.error || 'Failed to discover entities');
@@ -608,6 +610,84 @@ const SettingsModal = {
             }
         };
 
+        const setCameraForRoom = async (roomKey, entity) => {
+            if (!entity || !entity.trim()) {
+                if (window.showNotification) {
+                    window.showNotification('Please enter a camera entity name', 'error');
+                }
+                return;
+            }
+
+            entity = entity.trim();
+            
+            if (!entity.startsWith('camera.')) {
+                if (window.showNotification) {
+                    window.showNotification('Entity must start with "camera."', 'error');
+                }
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/rooms/${roomKey}/camera`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ camera: entity })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    if (window.showNotification) {
+                        window.showNotification('Camera set successfully!', 'success');
+                    }
+                    // Clear the input
+                    if (newEntityInputs[`${roomKey}_camera`]) {
+                        newEntityInputs[`${roomKey}_camera`] = '';
+                    }
+                    emit('refresh-rooms');
+                    emit('debug', `SettingsModal: Set camera ${entity} for room ${roomKey}`);
+                } else {
+                    if (window.showNotification) {
+                        window.showNotification(`Failed to set camera: ${result.error}`, 'error');
+                    }
+                }
+            } catch (error) {
+                if (window.showNotification) {
+                    window.showNotification(`Error setting camera: ${error.message}`, 'error');
+                }
+                emit('debug', `ERROR setting camera: ${error.message}`);
+            }
+        };
+
+        const removeCameraFromRoom = async (roomKey) => {
+            try {
+                const response = await fetch(`/api/rooms/${roomKey}/camera`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ camera: null })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    if (window.showNotification) {
+                        window.showNotification('Camera removed successfully!', 'success');
+                    }
+                    emit('refresh-rooms');
+                    emit('debug', `SettingsModal: Removed camera from room ${roomKey}`);
+                } else {
+                    if (window.showNotification) {
+                        window.showNotification(`Failed to remove camera: ${result.error}`, 'error');
+                    }
+                }
+            } catch (error) {
+                if (window.showNotification) {
+                    window.showNotification(`Error removing camera: ${error.message}`, 'error');
+                }
+                emit('debug', `ERROR removing camera: ${error.message}`);
+            }
+        };
+
         const saveAllSettings = async () => {
             try {
                 emit('debug', 'SettingsModal: Saving all settings...');
@@ -692,6 +772,8 @@ const SettingsModal = {
             removeEntityFromRoom,
             addSensorToRoom,
             removeSensorFromRoom,
+            setCameraForRoom,
+            removeCameraFromRoom,
             saveSettings: saveAllSettings, // Main save button now uses this
             // Computed entity lists
             lightEntities,
@@ -701,7 +783,8 @@ const SettingsModal = {
             humidityEntities,
             motionEntities,
             occupancyEntities,
-            holidayEntities
+            holidayEntities,
+            cameraEntities
         };
     },
     template: `
@@ -920,6 +1003,42 @@ const SettingsModal = {
                                                     class="btn success small" 
                                                     @click="addSensorToRoom(roomKey, newEntityInputs[roomKey + '_sensorType'] || 'temperature', newEntityInputs[roomKey + '_sensor'])">
                                                     Add Sensor
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <!-- Camera Section -->
+                                    <div class="config-section">
+                                        <h6>📷 Camera {{ room.camera ? '(1)' : '(0)' }}</h6>
+                                        <div class="entity-list">
+                                            <div v-if="room.camera" class="entity-item">
+                                                <span class="entity-name">{{ room.camera }}</span>
+                                                <button 
+                                                    class="entity-remove" 
+                                                    @click="removeCameraFromRoom(roomKey)">
+                                                    Remove
+                                                </button>
+                                            </div>
+                                            <div v-if="!room.camera" class="no-entities">
+                                                No camera configured
+                                            </div>
+                                        </div>
+                                        
+                                        <div v-if="!room.camera" class="add-entity-section">
+                                            <div class="add-entity-form">
+                                                <autocomplete-input
+                                                    v-model="newEntityInputs[roomKey + '_camera']"
+                                                    :entities="cameraEntities"
+                                                    placeholder="Select a camera entity..."
+                                                    :loading="isLoadingEntities"
+                                                    @select="(entity) => setCameraForRoom(roomKey, entity.entity_id)"
+                                                    @keyup.enter="setCameraForRoom(roomKey, newEntityInputs[roomKey + '_camera'])"
+                                                />
+                                                <button 
+                                                    class="btn success small" 
+                                                    @click="setCameraForRoom(roomKey, newEntityInputs[roomKey + '_camera'])">
+                                                    Set Camera
                                                 </button>
                                             </div>
                                         </div>

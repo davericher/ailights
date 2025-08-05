@@ -212,9 +212,31 @@ body {
     backdrop-filter: blur(10px);
     border: 1px solid var(--border-color);
     border-radius: var(--border-radius);
-    padding: 1.5rem;
+    padding: 0; /* Remove padding from main card when using overlay */
     box-shadow: var(--shadow);
     transition: var(--transition);
+    position: relative;
+    overflow: hidden;
+}
+
+.room-card-overlay {
+    padding: 1.5rem;
+    background: rgba(0, 0, 0, 0.3); /* Semi-transparent overlay for readability */
+    backdrop-filter: blur(5px);
+    position: relative;
+    z-index: 1;
+    min-height: 100%;
+}
+
+/* When no camera background, use default style */
+.room-card:not([style*="background-image"]) {
+    padding: 1.5rem;
+}
+
+.room-card:not([style*="background-image"]) .room-card-overlay {
+    background: transparent;
+    backdrop-filter: none;
+    padding: 0;
 }
 
 .room-card:hover {
