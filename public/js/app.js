@@ -455,47 +455,31 @@ const App = {
         <div id="app">
             <notification-system></notification-system>
             
+            <!-- Compact Title Bar -->
+            <div class="title-bar">
+                <div class="title-section">
+                    <h1>🏠 AI Lights</h1>
+                </div>
+                
+                <div class="info-section">
+                    <div class="info-item" v-html="status.weather || '🌤️'"></div>
+                    <div class="info-item">{{ status.timeOfDay || 'Loading...' }}</div>
+                    <div class="info-item">{{ status.holiday !== 'None' ? '🎉' + status.holiday : '' }}</div>
+                    <div class="info-item websocket-status" :style="{ color: websocketColor }">
+                        {{ websocketStatus.includes('Connected') ? '📡' : '❌' }}
+                    </div>
+                </div>
+                
+                <div class="controls-section">
+                    <button class="btn-compact success" @click="globalLights('on')" title="All Lights ON">💡</button>
+                    <button class="btn-compact danger" @click="globalLights('off')" title="All Lights OFF">🌙</button>
+                    <button class="btn-compact" @click="refreshAll" title="Refresh">🔄</button>
+                    <button class="btn-compact" @click="openSettings" title="Settings">⚙️</button>
+                    <button class="btn-compact debug-btn" @click="toggleDebug" :class="{ active: debugMode }" title="Debug">🐛</button>
+                </div>
+            </div>
+
             <div class="container">
-                <div class="header">
-                    <h1>🏠 AI Lights Controller</h1>
-                    <p>Intelligent lighting management for your smart home</p>
-                    <div class="header-controls">
-                        <button class="btn settings-button" @click="openSettings">⚙️ Settings</button>
-                        <button class="btn debug-button" @click="toggleDebug" :class="{ active: debugMode }">🐛 Debug</button>
-                    </div>
-                </div>
-
-                <!-- Status Bar -->
-                <div class="status-bar">
-                    <div class="status-item">
-                        <h3>🌤️ Weather</h3>
-                        <div class="value" v-html="status.weather || 'Loading...'"></div>
-                    </div>
-                    <div class="status-item">
-                        <h3>🕐 Time of Day</h3>
-                        <div class="value">{{ status.timeOfDay || 'Loading...' }}</div>
-                    </div>
-                    <div class="status-item">
-                        <h3>💼 Work Hours</h3>
-                        <div class="value">{{ status.workHours || 'Loading...' }}</div>
-                    </div>
-                    <div class="status-item">
-                        <h3>🎉 Holiday</h3>
-                        <div class="value">{{ status.holiday || 'Loading...' }}</div>
-                    </div>
-                    <div class="status-item">
-                        <h3>📡 WebSocket</h3>
-                        <div class="value" :style="{ color: websocketColor }">{{ websocketStatus }}</div>
-                    </div>
-                </div>
-
-                <!-- Global Controls -->
-                <div class="global-controls">
-                    <button class="btn success" @click="globalLights('on')">🌟 All Lights ON</button>
-                    <button class="btn primary" @click="globalLights('off')">🌙 All Lights OFF</button>
-                    <button class="btn" @click="refreshAll">🔄 Refresh</button>
-                </div>
-
                 <debug-panel 
                     v-if="debugMode" 
                     :messages="debugMessages" 
