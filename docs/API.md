@@ -6,9 +6,17 @@ AI Lights Controller provides both REST API endpoints and WebSocket real-time co
 
 ## Base URL
 
+### Local Development
 ```
 http://localhost:3000/api
 ```
+
+### Docker Container
+```
+http://localhost:3000/api
+```
+
+**Note:** When running in Docker, the application is accessible on the same port (3000) as the host system. The internal container port is mapped to the host port through Docker port forwarding.
 
 ## Authentication
 

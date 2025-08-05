@@ -4,21 +4,84 @@
 
 ### Required
 
-- **Node.js 16+** - JavaScript runtime
+- **Docker Desktop** (recommended) OR **Node.js 18+** - Container runtime or JavaScript runtime
 - **Home Assistant** - Smart home platform with WebSocket API enabled
 - **Network Access** - AI Lights Controller must be able to reach your Home Assistant instance
 
 ### Recommended
 
 - **Ollama** - Local AI service for intelligent lighting decisions
-- **Docker** - For containerized deployment
 - **WLED/Philips Hue Lights** - For full color control features
 
 ## Installation Methods
 
-### Method 1: Direct Installation (Recommended for Development)
+### Method 1: Docker Installation (Recommended)
+
+Docker provides the easiest and most consistent installation experience.
 
 #### 1. Clone the Repository
+
+```bash
+git clone https://github.com/daverigby/ai-lights-controller.git
+cd ai-lights-controller
+```
+
+#### 2. Environment Setup
+
+```bash
+# Copy environment template
+cp env.template .env
+```
+
+Edit `.env` with your settings:
+
+```bash
+# Home Assistant Configuration
+HA_URL=http://your-home-assistant-ip:8123
+HA_TOKEN=your-long-lived-access-token
+
+# AI Service Configuration  
+OLLAMA_URL=http://localhost:11434
+
+# Server Configuration
+PORT=3000
+```
+
+#### 3. Docker Compose Deployment
+
+```bash
+# Build and start the application
+docker-compose up -d --build
+
+# Or use npm scripts
+npm run docker:build
+npm run docker:run
+```
+
+#### 4. Verify Installation
+
+Visit http://localhost:3000 to access the web interface.
+
+### Method 2: Docker Only (Manual)
+
+```bash
+# Build image
+docker build -t ai-lights-controller .
+
+# Run container
+docker run -d \
+  --name ai-lights-controller \
+  -p 3000:3000 \
+  -v $(pwd)/data:/app/data \
+  --env-file .env \
+  ai-lights-controller
+```
+
+### Method 3: Local Development Installation
+
+For development or systems without Docker:
+
+#### 1. Clone Repository
 
 ```bash
 git clone https://github.com/daverigby/ai-lights-controller.git
@@ -34,91 +97,15 @@ npm install
 #### 3. Environment Setup
 
 ```bash
-npm run setup
-```
-
-This creates a `.env` file from the template. Edit it with your settings:
-
-```bash
-# Home Assistant Configuration
-HA_URL=http://your-home-assistant-ip:8123
-HA_TOKEN=your-long-lived-access-token
-
-# AI Service Configuration  
-OLLAMA_URL=http://localhost:11434
-
-# Server Configuration
-PORT=3000
-```
-
-#### 4. Configure Rooms and Lights
-
-Edit `src/config/rooms.json` to match your Home Assistant setup:
-
-```json
-{
-  "global_sensors": {
-    "weather": "weather.your_weather_entity",
-    "holidays": "calendar.your_calendar_entity"
-  },
-  "rooms": {
-    "living_room": {
-      "name": "Living Room",
-      "lights": [
-        "light.your_light_1",
-        "light.your_light_2"
-      ]
-    }
-  }
-}
-```
-
-#### 5. Install AI Models (Optional)
-
-```bash
-chmod +x scripts/install-models.sh
-./scripts/install-models.sh
-```
-
-#### 6. Start the Application
-
-```bash
-# Web interface
-npm start
-
-# Command line interface
-npm run cli -- --help
-```
-
-### Method 2: Docker Installation
-
-#### 1. Using Docker Compose (Recommended)
-
-```bash
-git clone https://github.com/daverigby/ai-lights-controller.git
-cd ai-lights-controller
-
 # Copy and edit environment file
 cp env.template .env
 # Edit .env with your settings
-
-# Start with Ollama included
-docker-compose up -d
 ```
 
-#### 2. Docker Only
+#### 4. Start Application
 
 ```bash
-# Build image
-docker build -t ai-lights-controller .
-
-# Run container
-docker run -d \
-  --name ai-lights-controller \
-  -p 3000:3000 \
-  -v $(pwd)/src/config:/app/src/config:ro \
-  --env-file .env \
-  ai-lights-controller
+npm start
 ```
 
 ### Method 3: Home Assistant Add-on (Coming Soon)
@@ -126,6 +113,17 @@ docker run -d \
 Integration as a Home Assistant add-on is planned for future releases.
 
 ## Configuration
+
+### Application Configuration
+
+The application stores its configuration in `data/settings.json`. You can configure:
+
+- **Global Settings**: Weather sensors, time ranges, motion sensors
+- **Moods**: Custom lighting scenes with colors and brightness
+- **Rooms**: Light groupings and their configurations
+- **Automation**: Weather-to-mood and time-to-mood mappings
+
+Configuration is managed through the web interface at http://localhost:3000.
 
 ### Home Assistant Setup
 
@@ -141,9 +139,9 @@ Integration as a Home Assistant add-on is planned for future releases.
 
 WebSocket API is enabled by default in Home Assistant. Ensure your instance is accessible from the AI Lights Controller.
 
-#### 3. Verify Light Entities
+#### 3. Configure Light Entities
 
-List your light entities in Home Assistant Developer Tools → States, and add them to `src/config/rooms.json`.
+Use the web interface Settings modal to configure your rooms and lights. The system will discover available entities from your Home Assistant instance.
 
 ### Ollama Setup (Optional but Recommended)
 
@@ -187,19 +185,18 @@ curl http://your-home-assistant:8123/api/
 
 ## Verification
 
-### 1. Test WebSocket Connection
+### 1. Test Docker Installation
 
 ```bash
-npm run test:websocket
-```
+# Check container status
+docker ps
 
-Expected output:
-```
-🧪 Testing Home Assistant WebSocket Integration...
-✅ WebSocket connection successful
-✅ Authentication successful  
-✅ State subscriptions active
-📊 Monitoring 29 of 1890 entities (98.5% efficiency)
+# Check container logs
+docker logs ai-lights-controller
+
+# Test API endpoints
+curl http://localhost:3000/api/moods
+curl http://localhost:3000/api/settings
 ```
 
 ### 2. Test Web Interface
@@ -208,23 +205,23 @@ Open http://localhost:3000 in your browser. You should see:
 
 - Status bar with weather, time, work hours
 - Room cards with light controls
-- Real-time WebSocket status
+- Real-time WebSocket connection status
+- Settings modal accessible via gear icon
 
-### 3. Test CLI Interface
+### 3. Test WebSocket Connection
 
-```bash
-npm run cli -- --list
+Check the browser console for WebSocket connection messages:
+```
+Connected to server
+WebSocket connection established
 ```
 
-Should display your configured rooms and lights.
+### 4. Test Settings Configuration
 
-### 4. Test AI Integration
-
-```bash
-npm run cli -- daves_office
-```
-
-Should apply AI-chosen lighting based on current conditions.
+1. Click the gear icon to open Settings
+2. Navigate through tabs: Automation, Moods, Rooms, Global
+3. Verify that dropdowns populate with your Home Assistant entities
+4. Test saving and reloading settings
 
 ## Troubleshooting
 

@@ -38,6 +38,36 @@ class ConfigurationManager {
         if (!fs.existsSync(this.settingsFile)) {
             this.createDefaultSettings();
         }
+        
+        // Migrate global_sensors from rooms.json to settings.json if needed
+        this.migrateGlobalSensors();
+    }
+    
+    migrateGlobalSensors() {
+        try {
+            const roomsData = this.getRoomsConfig();
+            const settingsData = this.getSettings();
+            
+            // Always migrate from rooms.json to settings.json if rooms.json has global_sensors
+            // This ensures we use the actual configured values instead of defaults
+            if (roomsData.global_sensors) {
+                console.log('🔄 Migrating global_sensors from rooms.json to settings.json');
+                console.log('� From rooms.json:', roomsData.global_sensors);
+                console.log('📥 To settings.json (current):', settingsData.global_sensors);
+                
+                settingsData.global_sensors = roomsData.global_sensors;
+                this.saveSettings(settingsData);
+                
+                // Remove global_sensors from rooms.json to eliminate duplication
+                delete roomsData.global_sensors;
+                this.saveRoomsConfig(roomsData);
+                
+                console.log('✅ Migration completed: global_sensors moved to settings.json');
+                console.log('💾 New settings.json global_sensors:', settingsData.global_sensors);
+            }
+        } catch (error) {
+            console.warn('⚠️ Error during global_sensors migration:', error.message);
+        }
     }
 
     copyFromTemplate(templateName, targetName) {
@@ -335,26 +365,26 @@ class ConfigurationManager {
     }
 
     // Data migration
-    migrateFromOldConfig() {
-        const oldRoomsPath = path.join(__dirname, 'rooms.json');
-        const oldMoodsPath = path.join(__dirname, 'moods.json');
-
-        let migrated = false;
-
-        if (fs.existsSync(oldRoomsPath) && !fs.existsSync(this.roomsFile)) {
-            fs.copyFileSync(oldRoomsPath, this.roomsFile);
-            console.log('🔄 Migrated rooms.json to data directory');
-            migrated = true;
-        }
-
-        if (fs.existsSync(oldMoodsPath) && !fs.existsSync(this.moodsFile)) {
-            fs.copyFileSync(oldMoodsPath, this.moodsFile);
-            console.log('🔄 Migrated moods.json to data directory');
-            migrated = true;
-        }
-
-        return migrated;
-    }
+    // migrateFromOldConfig() {
+    //     const oldRoomsPath = path.join(__dirname, 'rooms.json');
+    //     const oldMoodsPath = path.join(__dirname, 'moods.json');
+    //
+    //     let migrated = false;
+    //
+    //     if (fs.existsSync(oldRoomsPath) && !fs.existsSync(this.roomsFile)) {
+    //         fs.copyFileSync(oldRoomsPath, this.roomsFile);
+    //         console.log('🔄 Migrated rooms.json to data directory');
+    //         migrated = true;
+    //     }
+    //
+    //     if (fs.existsSync(oldMoodsPath) && !fs.existsSync(this.moodsFile)) {
+    //         fs.copyFileSync(oldMoodsPath, this.moodsFile);
+    //         console.log('🔄 Migrated moods.json to data directory');
+    //         migrated = true;
+    //     }
+    //
+    //     return migrated;
+    // }
 }
 
 module.exports = ConfigurationManager;

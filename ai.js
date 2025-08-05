@@ -336,7 +336,7 @@ async function autoAddRoom(roomName) {
         }
         
         // Read current configuration
-        const configPath = path.join(__dirname, 'rooms.json');
+        const configPath = path.join(__dirname, 'data','rooms.json');
         const currentConfig = JSON.parse(fs.readFileSync(configPath, 'utf8'));
         
         // Generate room key

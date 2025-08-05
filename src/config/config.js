@@ -28,7 +28,7 @@ if (!HA_URL) {
 const configManager = new ConfigurationManager();
 
 // Migrate from old config if needed
-configManager.migrateFromOldConfig();
+// configManager.migrateFromOldConfig();
 
 // Load configurations from data directory
 let ROOMS_CONFIG;

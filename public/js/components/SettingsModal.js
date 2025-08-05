@@ -1,0 +1,1034 @@
+// Settings Modal Component
+const SettingsModal = {
+    props: {
+        show: {
+            type: Boolean,
+            default: false
+        },
+        moods: {
+            type: Object,
+            default: () => ({})
+        },
+        currentSettings: {
+            type: Object,
+            default: () => ({})
+        },
+        rooms: {
+            type: Object,
+            default: () => ({})
+        }
+    },
+    emits: ['debug', 'close', 'refresh-rooms'],
+    setup(props, { emit }) {
+        const { ref, reactive, onMounted, watch, computed } = Vue;
+
+        const isLoading = ref(false);
+        const activeTab = ref('automation');
+
+        const weatherMoods = reactive({});
+        const timeMoods = reactive({});
+        const availableEntities = ref([]);
+        const globalSettings = reactive({
+            weatherEntity: '',
+            holidayEntity: '',
+            temperatureEntity: '',
+            humidityEntity: '',
+            motionEntity: '',
+            occupancyEntity: ''
+        });
+        const newRoomName = ref('');
+        const editingRoom = ref(null);
+        const newEntityInputs = reactive({});
+        const isLoadingEntities = ref(false);
+
+        const weatherConditions = [
+            { key: 'sunny', icon: '☀️', label: 'Sunny' },
+            { key: 'clear', icon: '🌞', label: 'Clear' },
+            { key: 'partlycloudy', icon: '⛅', label: 'Partly Cloudy' },
+            { key: 'cloudy', icon: '☁️', label: 'Cloudy' },
+            { key: 'overcast', icon: '☁️', label: 'Overcast' },
+            { key: 'rainy', icon: '🌧️', label: 'Rainy' },
+            { key: 'drizzle', icon: '🌦️', label: 'Drizzle' },
+            { key: 'fog', icon: '🌫️', label: 'Fog' },
+            { key: 'snow', icon: '❄️', label: 'Snow' },
+            { key: 'windy', icon: '💨', label: 'Windy' },
+            { key: 'stormy', icon: '⛈️', label: 'Stormy' }
+        ];
+
+        const timeSlots = [
+            { key: 'morning', icon: '🌅', label: 'Morning' },
+            { key: 'afternoon', icon: '☀️', label: 'Afternoon' },
+            { key: 'evening', icon: '🌇', label: 'Evening' },
+            { key: 'night', icon: '🌙', label: 'Night' },
+            { key: 'late_night', icon: '🌃', label: 'Late Night' }
+        ];
+
+        // Computed properties for filtered entities
+        const lightEntities = computed(() => availableEntities.value.filter(e => e.type === 'light'));
+        const sensorEntities = computed(() => availableEntities.value.filter(e => e.type === 'sensor'));
+        const weatherEntities = computed(() => availableEntities.value.filter(e => e.type === 'weather'));
+        const temperatureEntities = computed(() => availableEntities.value.filter(e => e.type === 'sensor' && e.device_class === 'temperature'));
+        const humidityEntities = computed(() => availableEntities.value.filter(e => e.type === 'sensor' && e.device_class === 'humidity'));
+        const motionEntities = computed(() => availableEntities.value.filter(e => e.type === 'binary_sensor' && e.device_class === 'motion'));
+        const occupancyEntities = computed(() => availableEntities.value.filter(e => e.type === 'binary_sensor' && (e.device_class === 'occupancy' || e.device_class === 'motion')));
+        const holidayEntities = computed(() => availableEntities.value.filter(e => e.type === 'calendar'));
+
+        const initializeState = async () => {
+            emit('debug', '=== SettingsModal: initializeState() CALLED ===');
+            emit('debug', `SettingsModal: Props at initialization - moods: ${Object.keys(props.moods || {}).length} keys, currentSettings: ${Object.keys(props.currentSettings || {}).length} keys`);
+            emit('debug', `SettingsModal: currentSettings content:`, props.currentSettings);
+            
+            isLoading.value = true;
+            emit('debug', 'SettingsModal: Initializing settings modal state');
+            emit('debug', 'SettingsModal: Current settings received:', props.currentSettings);
+            emit('debug', 'SettingsModal: Moods prop received:', props.moods);
+            emit('debug', 'SettingsModal: Moods prop keys:', Object.keys(props.moods || {}));
+
+            try {
+                // Vue-friendly reactive object updates - use Object.assign to maintain reactivity
+                emit('debug', 'SettingsModal: Starting reactive data initialization');
+                
+                // Initialize weather mappings from current settings
+                const newWeatherMoods = {};
+                if (props.currentSettings && props.currentSettings.weather_to_mood) {
+                    emit('debug', 'SettingsModal: Found weather_to_mood in currentSettings:', props.currentSettings.weather_to_mood);
+                    weatherConditions.forEach(weather => {
+                        const moodValue = props.currentSettings.weather_to_mood[weather.key] || '';
+                        newWeatherMoods[weather.key] = moodValue;
+                        emit('debug', `SettingsModal: Setting weather mood ${weather.key} = ${moodValue}`);
+                    });
+                } else {
+                    emit('debug', 'SettingsModal: No weather_to_mood found, initializing empty values');
+                    weatherConditions.forEach(weather => {
+                        newWeatherMoods[weather.key] = '';
+                    });
+                }
+                
+                // Update reactive object while maintaining reactivity
+                Object.assign(weatherMoods, newWeatherMoods);
+
+                // Initialize time mappings from current settings
+                const newTimeMoods = {};
+                if (props.currentSettings && props.currentSettings.time_to_mood) {
+                    emit('debug', 'SettingsModal: Found time_to_mood in currentSettings:', props.currentSettings.time_to_mood);
+                    timeSlots.forEach(time => {
+                        const moodValue = props.currentSettings.time_to_mood[time.key] || '';
+                        newTimeMoods[time.key] = moodValue;
+                        emit('debug', `SettingsModal: Setting time mood ${time.key} = ${moodValue}`);
+                    });
+                } else {
+                    emit('debug', 'SettingsModal: No time_to_mood found, initializing empty values');
+                    timeSlots.forEach(time => {
+                        newTimeMoods[time.key] = '';
+                    });
+                }
+                
+                // Update reactive object while maintaining reactivity
+                Object.assign(timeMoods, newTimeMoods);
+
+                // Load global settings
+                loadGlobalSettings();
+                
+                // Pre-load entities if they haven't been loaded yet
+                if (availableEntities.value.length === 0) {
+                    await loadAvailableEntities();
+                }
+
+                emit('debug', 'SettingsModal: Settings state initialized successfully');
+                emit('debug', 'SettingsModal: Final weatherMoods reactive object:', JSON.stringify(weatherMoods));
+                emit('debug', 'SettingsModal: Final timeMoods reactive object:', JSON.stringify(timeMoods));
+                emit('debug', 'SettingsModal: Final globalSettings:', globalSettings);
+                
+                // Additional debugging for Vue reactivity
+                emit('debug', 'SettingsModal: weatherMoods individual values:');
+                weatherConditions.forEach(weather => {
+                    emit('debug', `  ${weather.key}: "${weatherMoods[weather.key]}"`);
+                });
+                emit('debug', 'SettingsModal: timeMoods individual values:');
+                timeSlots.forEach(time => {
+                    emit('debug', `  ${time.key}: "${timeMoods[time.key]}"`);
+                });
+            } catch (error) {
+                emit('debug', `ERROR in SettingsModal initialization: ${error.message}`);
+            } finally {
+                isLoading.value = false;
+            }
+        };
+
+        const hide = () => {
+            emit('close');
+            emit('debug', 'SettingsModal: Closing settings modal');
+        };
+
+        // Watch for when modal is shown to load/initialize everything
+        watch(() => props.show, async (isVisible, oldValue) => {
+            emit('debug', `SettingsModal: Show prop changed from ${oldValue} to ${isVisible}`);
+            if (isVisible) {
+                emit('debug', 'SettingsModal: Modal is now visible, calling initializeState()');
+                await initializeState();
+            }
+        }, { immediate: true }); // Add immediate: true to run on mount
+
+        // Watch for changes in moods and settings props to re-initialize if needed
+        watch([() => props.moods, () => props.currentSettings], async ([newMoods, newSettings], [oldMoods, oldSettings]) => {
+            emit('debug', `SettingsModal: Props changed - moods: ${Object.keys(newMoods || {}).length} keys, settings: ${Object.keys(newSettings || {}).length} keys`);
+            emit('debug', `SettingsModal: Modal visible: ${props.show}, has weather_to_mood: ${!!(newSettings && newSettings.weather_to_mood)}`);
+            
+            if (props.show && (newMoods && Object.keys(newMoods).length > 0) && (newSettings && Object.keys(newSettings).length > 0)) {
+                emit('debug', 'SettingsModal: Props updated and modal is visible, re-initializing...');
+                await initializeState();
+            }
+        }, { immediate: true, deep: true });
+
+        const showTab = (tabName) => {
+            activeTab.value = tabName;
+            emit('debug', `SettingsModal: Switched to tab ${tabName}`);
+            
+            // Enhanced debugging for automation tab
+            if (tabName === 'automation') {
+                emit('debug', 'SettingsModal: AUTOMATION TAB DEBUGGING:');
+                emit('debug', `  Props.moods type: ${typeof props.moods}, keys: ${Object.keys(props.moods || {})}`);
+                emit('debug', `  Props.currentSettings type: ${typeof props.currentSettings}, keys: ${Object.keys(props.currentSettings || {})}`);
+                emit('debug', `  WeatherMoods reactive object:`, JSON.stringify(weatherMoods));
+                emit('debug', `  TimeMoods reactive object:`, JSON.stringify(timeMoods));
+                
+                // Log individual weather mood values being passed to dropdowns
+                weatherConditions.forEach(weather => {
+                    emit('debug', `  Weather ${weather.key}: value="${weatherMoods[weather.key]}", exists in moods: ${props.moods && weatherMoods[weather.key] && props.moods[weatherMoods[weather.key]] ? 'YES' : 'NO'}`);
+                });
+                
+                // Log individual time mood values being passed to dropdowns
+                timeSlots.forEach(time => {
+                    emit('debug', `  Time ${time.key}: value="${timeMoods[time.key]}", exists in moods: ${props.moods && timeMoods[time.key] && props.moods[timeMoods[time.key]] ? 'YES' : 'NO'}`);
+                });
+            }
+            
+            // Load available entities when switching to rooms tab
+            if (tabName === 'rooms') {
+                loadAvailableEntities();
+                
+                // Initialize input fields for each room
+                Object.keys(props.rooms).forEach(roomKey => {
+                    if (!newEntityInputs[`${roomKey}_lights`]) {
+                        newEntityInputs[`${roomKey}_lights`] = '';
+                    }
+                    if (!newEntityInputs[`${roomKey}_sensor`]) {
+                        newEntityInputs[`${roomKey}_sensor`] = '';
+                    }
+                    if (!newEntityInputs[`${roomKey}_sensorType`]) {
+                        newEntityInputs[`${roomKey}_sensorType`] = 'temperature';
+                    }
+                });
+            }
+            
+            // Load global settings and entities when switching to global tab
+            if (tabName === 'global') {
+                emit('debug', 'SettingsModal: Loading global settings and entities for Global tab');
+                loadGlobalSettings();
+                if (availableEntities.value.length === 0) {
+                    emit('debug', 'SettingsModal: No entities loaded, loading them now');
+                    loadAvailableEntities();
+                }
+                emit('debug', `SettingsModal: Current availableEntities count: ${availableEntities.value.length}`);
+                emit('debug', `SettingsModal: Current globalSettings:`, globalSettings);
+            }
+        };
+
+        const handleWeatherMoodChange = (weather, mood) => {
+            weatherMoods[weather] = mood;
+            emit('debug', `SettingsModal: Weather mood changed ${weather} -> ${mood}`);
+            // TODO: Auto-save to backend
+        };
+
+        const handleTimeMoodChange = (time, mood) => {
+            timeMoods[time] = mood;
+            emit('debug', `SettingsModal: Time mood changed ${time} -> ${mood}`);
+            // TODO: Auto-save to backend
+        };
+
+        // Room Management Methods
+        const loadAvailableEntities = async () => {
+            if (availableEntities.value.length > 0) {
+                return; // Already loaded
+            }
+
+            try {
+                isLoadingEntities.value = true;
+                emit('debug', 'SettingsModal: Discovering entities from Home Assistant...');
+                
+                const response = await fetch('/api/discover-entities');
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    // Combine all entity types into one array for autocomplete
+                    availableEntities.value = [
+                        ...result.lights.map(light => ({ ...light, type: 'light' })),
+                        ...result.sensors.map(sensor => ({ ...sensor, type: 'sensor' })),
+                        ...result.weather.map(weather => ({ ...weather, type: 'weather' })),
+                        ...result.calendars.map(calendar => ({ ...calendar, type: 'calendar' })),
+                        ...(result.temperature || []).map(temp => ({ ...temp, type: 'temperature' })),
+                        ...(result.humidity || []).map(humidity => ({ ...humidity, type: 'humidity' })),
+                        ...(result.motion || []).map(motion => ({ ...motion, type: 'motion' })),
+                        ...(result.binary_sensors || []).map(binary => ({ ...binary, type: 'binary_sensor' }))
+                    ];
+                    
+                    emit('debug', `SettingsModal: Loaded ${result.lights.length} lights, ${result.sensors.length} sensors, ${result.weather.length} weather, ${result.calendars.length} calendars, ${(result.temperature || []).length} temperature, ${(result.humidity || []).length} humidity, ${(result.motion || []).length} motion, ${(result.binary_sensors || []).length} binary_sensors`);
+                    
+                    if (window.showNotification) {
+                        window.showNotification(`Found ${result.lights.length} lights, ${result.sensors.length} sensors, ${result.weather.length} weather, ${result.calendars.length} calendars, and ${(result.temperature || []).length + (result.humidity || []).length + (result.motion || []).length + (result.binary_sensors || []).length} additional entities! Autocomplete is now active.`, 'success');
+                    }
+                } else {
+                    throw new Error(result.error || 'Failed to discover entities');
+                }
+            } catch (error) {
+                emit('debug', `ERROR discovering entities: ${error.message}`);
+                if (window.showNotification) {
+                    window.showNotification(`Error discovering entities: ${error.message}`, 'error');
+                }
+            } finally {
+                isLoadingEntities.value = false;
+            }
+        };
+
+        const loadGlobalSettings = () => {
+            try {
+                emit('debug', `SettingsModal: loadGlobalSettings called`);
+                emit('debug', `SettingsModal: props.currentSettings:`, props.currentSettings);
+                
+                // Initialize global settings from current settings
+                if (props.currentSettings && props.currentSettings.global_sensors) {
+                    const gs = props.currentSettings.global_sensors;
+                    emit('debug', `SettingsModal: Found global_sensors:`, gs);
+                    
+                    // Trim whitespace and handle empty values
+                    globalSettings.weatherEntity = (gs.weather || '').trim();
+                    globalSettings.holidayEntity = (gs.holidays || gs.holiday || '').trim(); // Check both plural and singular
+                    globalSettings.temperatureEntity = (gs.temperature || '').trim();
+                    globalSettings.humidityEntity = (gs.humidity || '').trim();
+                    globalSettings.motionEntity = (gs.motion || '').trim();
+                    globalSettings.occupancyEntity = (gs.occupancy || '').trim();
+                } else {
+                    emit('debug', `SettingsModal: No global_sensors found in currentSettings, resetting to default.`);
+                    // Set defaults if no global sensors configured
+                    globalSettings.weatherEntity = '';
+                    globalSettings.holidayEntity = '';
+                    globalSettings.temperatureEntity = '';
+                    globalSettings.humidityEntity = '';
+                    globalSettings.motionEntity = '';
+                    globalSettings.occupancyEntity = '';
+                }
+                emit('debug', 'SettingsModal: Loaded global settings from current configuration');
+                emit('debug', `SettingsModal: Final globalSettings after load:`, {
+                    weather: globalSettings.weatherEntity,
+                    holiday: globalSettings.holidayEntity,
+                    temperature: globalSettings.temperatureEntity,
+                    humidity: globalSettings.humidityEntity,
+                    motion: globalSettings.motionEntity,
+                    occupancy: globalSettings.occupancyEntity
+                });
+            } catch (error) {
+                emit('debug', `ERROR loading global settings: ${error.message}`);
+            }
+        };
+
+        const addNewRoom = async () => {
+            if (!newRoomName.value.trim()) {
+                if (window.showNotification) {
+                    window.showNotification('Please enter a room name', 'error');
+                }
+                return;
+            }
+
+            const roomKey = newRoomName.value.toLowerCase().replace(/[^a-z0-9]/g, '_');
+            
+            if (props.rooms[roomKey]) {
+                if (window.showNotification) {
+                    window.showNotification('Room already exists!', 'error');
+                }
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/rooms', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        key: roomKey,
+                        name: newRoomName.value.trim(),
+                        lights: [],
+                        sensors: {}
+                    })
+                });
+
+                const result = await response.json();
+                
+                if (result.success) {
+                    if (window.showNotification) {
+                        window.showNotification(`Room "${newRoomName.value}" created successfully!`, 'success');
+                    }
+                    newRoomName.value = '';
+                    emit('refresh-rooms');
+                    emit('debug', `SettingsModal: Created new room ${roomKey}`);
+                } else {
+                    if (window.showNotification) {
+                        window.showNotification(`Failed to create room: ${result.error}`, 'error');
+                    }
+                }
+            } catch (error) {
+                if (window.showNotification) {
+                    window.showNotification(`Error creating room: ${error.message}`, 'error');
+                }
+                emit('debug', `ERROR creating room: ${error.message}`);
+            }
+        };
+
+        const editRoomName = async (roomKey) => {
+            const currentName = props.rooms[roomKey]?.name;
+            const newName = prompt('Enter new room name:', currentName);
+            
+            if (!newName || newName === currentName) return;
+            
+            try {
+                const response = await fetch(`/api/rooms/${roomKey}/name`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name: newName })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    if (window.showNotification) {
+                        window.showNotification(`Room renamed to "${newName}"!`, 'success');
+                    }
+                    emit('refresh-rooms');
+                    emit('debug', `SettingsModal: Renamed room ${roomKey} to ${newName}`);
+                } else {
+                    if (window.showNotification) {
+                        window.showNotification(`Failed to rename room: ${result.error}`, 'error');
+                    }
+                }
+            } catch (error) {
+                if (window.showNotification) {
+                    window.showNotification(`Error renaming room: ${error.message}`, 'error');
+                }
+                emit('debug', `ERROR renaming room: ${error.message}`);
+            }
+        };
+
+        const deleteRoom = async (roomKey) => {
+            const roomName = props.rooms[roomKey]?.name;
+            if (!confirm(`Are you sure you want to delete room "${roomName}"? This action cannot be undone.`)) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/rooms/${roomKey}`, {
+                    method: 'DELETE'
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    if (window.showNotification) {
+                        window.showNotification(`Room "${roomName}" deleted successfully!`, 'success');
+                    }
+                    emit('refresh-rooms');
+                    emit('debug', `SettingsModal: Deleted room ${roomKey}`);
+                } else {
+                    if (window.showNotification) {
+                        window.showNotification(`Failed to delete room: ${result.error}`, 'error');
+                    }
+                }
+            } catch (error) {
+                if (window.showNotification) {
+                    window.showNotification(`Error deleting room: ${error.message}`, 'error');
+                }
+                emit('debug', `ERROR deleting room: ${error.message}`);
+            }
+        };
+
+        const addEntityToRoom = async (roomKey, entityType, entity) => {
+            if (!entity || !entity.trim()) {
+                if (window.showNotification) {
+                    window.showNotification('Please enter an entity name', 'error');
+                }
+                return;
+            }
+
+            entity = entity.trim();
+            const expectedPrefix = entityType === 'lights' ? 'light.' : 'sensor.';
+            
+            if (!entity.startsWith(expectedPrefix)) {
+                if (window.showNotification) {
+                    window.showNotification(`Entity must start with "${expectedPrefix}"`, 'error');
+                }
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/rooms/${roomKey}/${entityType}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ entity: entity })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    if (window.showNotification) {
+                        window.showNotification(`${entityType === 'lights' ? 'Light' : 'Entity'} added successfully!`, 'success');
+                    }
+                    // Clear the input
+                    if (newEntityInputs[`${roomKey}_${entityType}`]) {
+                        newEntityInputs[`${roomKey}_${entityType}`] = '';
+                    }
+                    emit('refresh-rooms');
+                    emit('debug', `SettingsModal: Added ${entity} to room ${roomKey}`);
+                } else {
+                    if (window.showNotification) {
+                        window.showNotification(`Failed to add ${entityType}: ${result.error}`, 'error');
+                    }
+                }
+            } catch (error) {
+                if (window.showNotification) {
+                    window.showNotification(`Error adding ${entityType}: ${error.message}`, 'error');
+                }
+                emit('debug', `ERROR adding ${entityType}: ${error.message}`);
+            }
+        };
+
+        const removeEntityFromRoom = async (roomKey, entityType, entity) => {
+            try {
+                const response = await fetch(`/api/rooms/${roomKey}/${entityType}/${encodeURIComponent(entity)}`, {
+                    method: 'DELETE'
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    if (window.showNotification) {
+                        window.showNotification(`${entityType === 'lights' ? 'Light' : 'Entity'} removed successfully!`, 'success');
+                    }
+                    emit('refresh-rooms');
+                    emit('debug', `SettingsModal: Removed ${entity} from room ${roomKey}`);
+                } else {
+                    if (window.showNotification) {
+                        window.showNotification(`Failed to remove ${entityType}: ${result.error}`, 'error');
+                    }
+                }
+            } catch (error) {
+                if (window.showNotification) {
+                    window.showNotification(`Error removing ${entityType}: ${error.message}`, 'error');
+                }
+                emit('debug', `ERROR removing ${entityType}: ${error.message}`);
+            }
+        };
+
+        const addSensorToRoom = async (roomKey, sensorType, entity) => {
+            if (!entity || !entity.trim()) {
+                if (window.showNotification) {
+                    window.showNotification('Please enter a sensor entity name', 'error');
+                }
+                return;
+            }
+
+            entity = entity.trim();
+            
+            if (!entity.startsWith('sensor.')) {
+                if (window.showNotification) {
+                    window.showNotification('Entity must start with "sensor."', 'error');
+                }
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/rooms/${roomKey}/sensors`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ 
+                        sensorType: sensorType,
+                        entity: entity 
+                    })
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    if (window.showNotification) {
+                        window.showNotification(`${sensorType} sensor added successfully!`, 'success');
+                    }
+                    // Clear the input
+                    if (newEntityInputs[`${roomKey}_sensor`]) {
+                        newEntityInputs[`${roomKey}_sensor`] = '';
+                    }
+                    emit('refresh-rooms');
+                    emit('debug', `SettingsModal: Added ${sensorType} sensor ${entity} to room ${roomKey}`);
+                } else {
+                    if (window.showNotification) {
+                        window.showNotification(`Failed to add sensor: ${result.error}`, 'error');
+                    }
+                }
+            } catch (error) {
+                if (window.showNotification) {
+                    window.showNotification(`Error adding sensor: ${error.message}`, 'error');
+                }
+                emit('debug', `ERROR adding sensor: ${error.message}`);
+            }
+        };
+
+        const removeSensorFromRoom = async (roomKey, sensorType) => {
+            try {
+                const response = await fetch(`/api/rooms/${roomKey}/sensors/${sensorType}`, {
+                    method: 'DELETE'
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    if (window.showNotification) {
+                        window.showNotification(`${sensorType} sensor removed successfully!`, 'success');
+                    }
+                    emit('refresh-rooms');
+                    emit('debug', `SettingsModal: Removed ${sensorType} sensor from room ${roomKey}`);
+                } else {
+                    if (window.showNotification) {
+                        window.showNotification(`Failed to remove sensor: ${result.error}`, 'error');
+                    }
+                }
+            } catch (error) {
+                if (window.showNotification) {
+                    window.showNotification(`Error removing sensor: ${error.message}`, 'error');
+                }
+                emit('debug', `ERROR removing sensor: ${error.message}`);
+            }
+        };
+
+        const saveAllSettings = async () => {
+            try {
+                emit('debug', 'SettingsModal: Saving all settings...');
+
+                // 1. Save automation (weather/time) settings
+                const automationSettings = {
+                    ...props.currentSettings,
+                    weather_to_mood: { ...weatherMoods },
+                    time_to_mood: { ...timeMoods }
+                };
+
+                const settingsResponse = await fetch('/api/settings', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(automationSettings)
+                });
+
+                if (!settingsResponse.ok) {
+                    throw new Error(`Failed to save automation settings: ${settingsResponse.statusText}`);
+                }
+
+                // 2. Save global sensor settings
+                const globalSettingsPayload = {
+                    weatherEntity: globalSettings.weatherEntity,
+                    holidayEntity: globalSettings.holidayEntity,
+                    temperatureEntity: globalSettings.temperatureEntity,
+                    humidityEntity: globalSettings.humidityEntity,
+                    motionEntity: globalSettings.motionEntity,
+                    occupancyEntity: globalSettings.occupancyEntity
+                };
+
+                const globalResponse = await fetch('/api/settings/global', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(globalSettingsPayload)
+                });
+
+                if (!globalResponse.ok) {
+                    const result = await globalResponse.json();
+                    throw new Error(`Failed to save global settings: ${result.error || globalResponse.statusText}`);
+                }
+
+                if (window.showNotification) {
+                    window.showNotification('All settings saved successfully!', 'success');
+                }
+                emit('debug', 'SettingsModal: All settings saved successfully');
+                emit('refresh-rooms'); // Crucial for parent to refetch and pass updated props
+                hide(); // Close modal on successful save
+
+            } catch (error) {
+                if (window.showNotification) {
+                    window.showNotification(`Error saving settings: ${error.message}`, 'error');
+                }
+                emit('debug', `ERROR saving settings: ${error.message}`);
+            }
+        };
+
+        // Expose methods for parent component
+        return {
+            isLoading,
+            activeTab,
+            weatherMoods,
+            timeMoods,
+            weatherConditions,
+            timeSlots,
+            availableEntities,
+            isLoadingEntities,
+            globalSettings,
+            newRoomName,
+            editingRoom,
+            newEntityInputs,
+            hide,
+            showTab,
+            handleWeatherMoodChange,
+            handleTimeMoodChange,
+            loadAvailableEntities,
+            loadGlobalSettings,
+            addNewRoom,
+            editRoomName,
+            deleteRoom,
+            addEntityToRoom,
+            removeEntityFromRoom,
+            addSensorToRoom,
+            removeSensorFromRoom,
+            saveSettings: saveAllSettings, // Main save button now uses this
+            // Computed entity lists
+            lightEntities,
+            sensorEntities,
+            weatherEntities,
+            temperatureEntities,
+            humidityEntities,
+            motionEntities,
+            occupancyEntities,
+            holidayEntities
+        };
+    },
+    template: `
+        <div class="modal-overlay" @click="hide">
+            <div class="modal" @click.stop>
+                <div class="modal-header">
+                    <h2>⚙️ Settings</h2>
+                    <button class="modal-close" @click="hide">×</button>
+                </div>
+
+                <div class="settings-tabs">
+                    <button 
+                        class="settings-tab"
+                        :class="{ active: activeTab === 'automation' }"
+                        @click="showTab('automation')">
+                        🤖 Automation
+                    </button>
+                    <button 
+                        class="settings-tab"
+                        :class="{ active: activeTab === 'moods' }"
+                        @click="showTab('moods')">
+                        🎨 Moods
+                    </button>
+                    <button 
+                        class="settings-tab"
+                        :class="{ active: activeTab === 'rooms' }"
+                        @click="showTab('rooms')">
+                        🏠 Rooms
+                    </button>
+                    <button 
+                        class="settings-tab"
+                        :class="{ active: activeTab === 'global' }"
+                        @click="showTab('global')">
+                        🌍 Global
+                    </button>
+                </div>
+
+                <div class="settings-content">
+                    <!-- Automation Tab -->
+                    <div v-if="activeTab === 'automation'" class="settings-section active">
+                        <div v-if="isLoading" class="loading-state">
+                            <p>Loading automation settings...</p>
+                        </div>
+                        
+                        <div v-else>
+                            <!-- Weather to Mood Mappings -->
+                            <div class="setting-group">
+                                <h3>🌤️ Weather to Mood Mappings</h3>
+                                <div class="weather-mood-grid">
+                                    <div 
+                                        v-for="weather in weatherConditions" 
+                                        :key="weather.key"
+                                        class="setting-item">
+                                        <div class="setting-label">{{ weather.icon }} {{ weather.label }}:</div>
+                                        <div class="setting-control">
+                                            <moods-dropdown
+                                                v-model="weatherMoods[weather.key]"
+                                                :moods="moods"
+                                                placeholder="Select mood..."
+                                                :include-off="false"
+                                                @change="handleWeatherMoodChange(weather.key, $event)"
+                                                @debug="$emit('debug', $event)">
+                                            </moods-dropdown>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Time to Mood Mappings -->
+                            <div class="setting-group">
+                                <h3>🕐 Time to Mood Mappings</h3>
+                                <div class="time-mood-grid">
+                                    <div 
+                                        v-for="time in timeSlots" 
+                                        :key="time.key"
+                                        class="setting-item">
+                                        <div class="setting-label">{{ time.icon }} {{ time.label }}:</div>
+                                        <div class="setting-control">
+                                            <moods-dropdown
+                                                v-model="timeMoods[time.key]"
+                                                :moods="moods"
+                                                placeholder="Select mood..."
+                                                :include-off="false"
+                                                @change="handleTimeMoodChange(time.key, $event)"
+                                                @debug="$emit('debug', $event)">
+                                            </moods-dropdown>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Moods Tab -->
+                    <div v-if="activeTab === 'moods'" class="settings-section active">
+                        <p>Mood management coming soon...</p>
+                    </div>
+
+                    <!-- Rooms Tab -->
+                    <div v-if="activeTab === 'rooms'" class="settings-section active">
+                        <h4>🏗️ Room Configuration</h4>
+                        <p class="settings-description">Add, edit, or remove rooms and their associated lights and sensors</p>
+                        
+                        <!-- Add New Room -->
+                        <div class="add-room-section">
+                            <h5>➕ Add New Room</h5>
+                            <div class="add-room-form">
+                                <input 
+                                    type="text" 
+                                    v-model="newRoomName"
+                                    placeholder="Enter room name..."
+                                    class="room-name-input"
+                                    @keyup.enter="addNewRoom">
+                                <button class="btn primary" @click="addNewRoom">Add Room</button>
+                            </div>
+                        </div>
+
+                        <!-- Room Configuration Grid -->
+                        <div class="room-config-grid">
+                            <div 
+                                v-for="(room, roomKey) in rooms" 
+                                :key="roomKey"
+                                class="room-config-card">
+                                
+                                <div class="room-config-header">
+                                    <h5>{{ room.name }}</h5>
+                                    <div class="room-config-actions">
+                                        <button class="btn small" @click="editRoomName(roomKey)">✏️ Edit Name</button>
+                                        <button class="btn small danger" @click="deleteRoom(roomKey)">🗑️ Delete</button>
+                                    </div>
+                                </div>
+                                
+                                <div class="room-config-content">
+                                    <!-- Lights Section -->
+                                    <div class="config-section">
+                                        <h6>💡 Lights ({{ (room.lights || []).length }})</h6>
+                                        <div class="entity-list">
+                                            <div 
+                                                v-for="light in (room.lights || [])" 
+                                                :key="light"
+                                                class="entity-item">
+                                                <span class="entity-name">{{ light }}</span>
+                                                <button 
+                                                    class="entity-remove" 
+                                                    @click="removeEntityFromRoom(roomKey, 'lights', light)">
+                                                    Remove
+                                                </button>
+                                            </div>
+                                            <div v-if="!(room.lights || []).length" class="no-entities">
+                                                No lights configured
+                                            </div>
+                                        </div>
+                                        
+                                        <div class="add-entity-section">
+                                            <div class="add-entity-form">
+                                                <autocomplete-input
+                                                    v-model="newEntityInputs[roomKey + '_lights']"
+                                                    :entities="lightEntities"
+                                                    placeholder="Select a light entity..."
+                                                    :loading="isLoadingEntities"
+                                                    @select="(entity) => addEntityToRoom(roomKey, 'lights', entity.entity_id)"
+                                                    @keyup.enter="addEntityToRoom(roomKey, 'lights', newEntityInputs[roomKey + '_lights'])"
+                                                />
+                                                <button 
+                                                    class="btn success small" 
+                                                    @click="addEntityToRoom(roomKey, 'lights', newEntityInputs[roomKey + '_lights'])">
+                                                    Add Light
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <!-- Sensors Section -->
+                                    <div class="config-section">
+                                        <h6>🌡️ Sensors ({{ Object.keys(room.sensors || {}).length }})</h6>
+                                        <div class="entity-list">
+                                            <div 
+                                                v-for="(entity, sensorType) in (room.sensors || {})" 
+                                                :key="sensorType"
+                                                class="entity-item">
+                                                <span class="entity-name">{{ sensorType }}: {{ entity }}</span>
+                                                <button 
+                                                    class="entity-remove" 
+                                                    @click="removeSensorFromRoom(roomKey, sensorType)">
+                                                    Remove
+                                                </button>
+                                            </div>
+                                            <div v-if="!Object.keys(room.sensors || {}).length" class="no-entities">
+                                                No sensors configured
+                                            </div>
+                                        </div>
+                                        
+                                        <div class="add-entity-section">
+                                            <div class="add-sensor-form">
+                                                <select v-model="newEntityInputs[roomKey + '_sensorType']" class="sensor-type-select">
+                                                    <option value="temperature">Temperature</option>
+                                                    <option value="humidity">Humidity</option>
+                                                    <option value="motion">Motion</option>
+                                                    <option value="occupancy">Occupancy</option>
+                                                    <option value="brightness">Brightness</option>
+                                                </select>
+                                                <autocomplete-input
+                                                    v-model="newEntityInputs[roomKey + '_sensor']"
+                                                    :entities="sensorEntities"
+                                                    placeholder="Select a sensor entity..."
+                                                    :loading="isLoadingEntities"
+                                                    @select="(entity) => addSensorToRoom(roomKey, newEntityInputs[roomKey + '_sensorType'] || 'temperature', entity.entity_id)"
+                                                    @keyup.enter="addSensorToRoom(roomKey, newEntityInputs[roomKey + '_sensorType'] || 'temperature', newEntityInputs[roomKey + '_sensor'])"
+                                                />
+                                                <button 
+                                                    class="btn success small" 
+                                                    @click="addSensorToRoom(roomKey, newEntityInputs[roomKey + '_sensorType'] || 'temperature', newEntityInputs[roomKey + '_sensor'])">
+                                                    Add Sensor
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Global Settings Tab -->
+                    <div v-if="activeTab === 'global'" class="settings-section active">
+                        <h4>🌍 Global Entity Configuration</h4>
+                        <p class="settings-description">Configure global entities for weather, holidays, and environmental sensors</p>
+                        
+                        <div v-if="isLoadingEntities" class="loading-state">
+                            <p>Loading available entities...</p>
+                        </div>
+                        
+                        <div v-else class="global-settings-grid">
+                            <!-- Weather Settings -->
+                            <div class="global-settings-section">
+                                <h5>🌤️ Weather & Environmental</h5>
+                                
+                                <div class="global-setting-item">
+                                    <label>Weather Entity:</label>
+                                    <autocomplete-input
+                                        v-model="globalSettings.weatherEntity"
+                                        :entities="weatherEntities"
+                                        placeholder="Select weather entity..."
+                                        :loading="isLoadingEntities"
+                                        @select="(entity) => globalSettings.weatherEntity = entity.entity_id"
+                                        @debug="(msg) => emit('debug', 'AutocompleteInput (Weather): ' + msg)"
+                                    />
+                                </div>
+                                
+                                <div class="global-setting-item">
+                                    <label>Temperature Entity:</label>
+                                    <autocomplete-input
+                                        v-model="globalSettings.temperatureEntity"
+                                        :entities="temperatureEntities"
+                                        placeholder="Select temperature sensor..."
+                                        :loading="isLoadingEntities"
+                                        @select="(entity) => globalSettings.temperatureEntity = entity.entity_id"
+                                        @debug="(msg) => emit('debug', 'AutocompleteInput (Temperature): ' + msg)"
+                                    />
+                                </div>
+                                
+                                <div class="global-setting-item">
+                                    <label>Humidity Entity:</label>
+                                    <autocomplete-input
+                                        v-model="globalSettings.humidityEntity"
+                                        :entities="humidityEntities"
+                                        placeholder="Select humidity sensor..."
+                                        :loading="isLoadingEntities"
+                                        @select="(entity) => globalSettings.humidityEntity = entity.entity_id"
+                                        @debug="(msg) => emit('debug', 'AutocompleteInput (Humidity): ' + msg)"
+                                    />
+                                </div>
+                            </div>
+                            
+                            <!-- Motion & Occupancy Settings -->
+                            <div class="global-settings-section">
+                                <h5>🚶 Motion & Occupancy</h5>
+                                
+                                <div class="global-setting-item">
+                                    <label>Motion Entity:</label>
+                                    <autocomplete-input
+                                        v-model="globalSettings.motionEntity"
+                                        :entities="motionEntities"
+                                        placeholder="Select motion sensor..."
+                                        :loading="isLoadingEntities"
+                                        @select="(entity) => globalSettings.motionEntity = entity.entity_id"
+                                        @debug="(msg) => emit('debug', 'AutocompleteInput (Motion): ' + msg)"
+                                    />
+                                </div>
+                                
+                                <div class="global-setting-item">
+                                    <label>Occupancy Entity:</label>
+                                    <autocomplete-input
+                                        v-model="globalSettings.occupancyEntity"
+                                        :entities="occupancyEntities"
+                                        placeholder="Select occupancy sensor..."
+                                        :loading="isLoadingEntities"
+                                        @select="(entity) => globalSettings.occupancyEntity = entity.entity_id"
+                                        @debug="(msg) => emit('debug', 'AutocompleteInput (Occupancy): ' + msg)"
+                                    />
+                                </div>
+                            </div>
+                            
+                            <!-- Holiday Settings -->
+                            <div class="global-settings-section">
+                                <h5>🎉 Holiday & Special Events</h5>
+                                
+                                <div class="global-setting-item">
+                                    <label>Holiday Entity:</label>
+                                    <autocomplete-input
+                                        v-model="globalSettings.holidayEntity"
+                                        :entities="holidayEntities"
+                                        placeholder="Select holiday entity..."
+                                        :loading="isLoadingEntities"
+                                        @select="(entity) => globalSettings.holidayEntity = entity.entity_id"
+                                        @debug="(msg) => emit('debug', 'AutocompleteInput (Holiday): ' + msg)"
+                                    />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button class="btn secondary" @click="hide">Cancel</button>
+                    <button class="btn primary" @click="saveSettings">💾 Save All Settings</button>
+                </div>
+            </div>
+        </div>
+    `
+};

@@ -10,11 +10,38 @@ AI Lights Controller aims to provide intelligent, context-aware lighting automat
 
 ### Prerequisites
 
-- Node.js 16 or higher
+- **Docker Desktop** (recommended for easiest setup)
+- **OR** Node.js 18 or higher (for local development)
 - Home Assistant instance with WebSocket API access
 - Ollama installed locally (for AI features)
 
 ### Development Setup
+
+#### Option 1: Docker Development (Recommended)
+
+1. **Fork and Clone**
+   ```bash
+   git clone https://github.com/yourusername/ai-lights-controller.git
+   cd ai-lights-controller
+   ```
+
+2. **Environment Configuration**
+   ```bash
+   cp env.template .env
+   # Edit .env with your Home Assistant details
+   ```
+
+3. **Docker Development**
+   ```bash
+   # Build and run with Docker Compose
+   docker-compose -f docker-compose.dev.yml up --build
+
+   # Or use npm scripts
+   npm run docker:build
+   npm run docker:dev
+   ```
+
+#### Option 2: Local Development
 
 1. **Fork and Clone**
    ```bash
@@ -33,16 +60,23 @@ AI Lights Controller aims to provide intelligent, context-aware lighting automat
    # Edit .env with your Home Assistant details
    ```
 
-4. **Install AI Models** (Optional)
+4. **Start Development Server**
    ```bash
-   chmod +x scripts/install-models.sh
-   ./scripts/install-models.sh
+   npm start
    ```
 
-5. **Start Development Server**
-   ```bash
-   npm run dev
-   ```
+### Docker vs Local Development
+
+**Docker Development Advantages:**
+- Consistent environment across all systems
+- Automatic dependency management
+- Isolated from host system
+- Production-like environment
+
+**Local Development Advantages:**
+- Faster hot-reload cycles
+- Direct access to debugging tools
+- Native performance
 
 ## 📝 Code Style Guidelines
 
@@ -82,10 +116,32 @@ Examples:
 ## 🧪 Testing
 
 ### Running Tests
+
+#### Docker Environment
+```bash
+# Run tests in Docker container
+docker-compose -f docker-compose.dev.yml exec app npm test
+
+# Or run specific test suites
+docker-compose -f docker-compose.dev.yml exec app npm run test:websocket
+docker-compose -f docker-compose.dev.yml exec app npm run test:lighting
+```
+
+#### Local Environment
 ```bash
 npm test                    # Run all tests
 npm run test:websocket     # Test WebSocket integration
 npm run test:lighting      # Test lighting functions
+```
+
+### Development Testing
+```bash
+# Quick API endpoint testing
+curl http://localhost:3000/api/moods
+curl http://localhost:3000/api/settings
+
+# Check container health
+docker-compose -f docker-compose.dev.yml ps
 ```
 
 ### Writing Tests
@@ -148,33 +204,68 @@ For new features, please:
 
 ## 📚 Architecture Overview
 
+### Deployment Options
+
+#### Docker Deployment (Production)
+```
+Docker Container
+├── Multi-stage build (Alpine Linux)
+├── Non-root user security
+├── Health checks
+└── Volume mounts for data persistence
+```
+
+#### Development Environment
+```
+Docker Compose Development
+├── Live code reload (volume mounts)
+├── Debug port exposure
+├── Environment variable injection
+└── Container networking
+```
+
 ### Core Components
 
 1. **Server (server.js)**
-   - Express web server
+   - Express web server (port 3000)
    - Socket.IO real-time communication
-   - API endpoints
+   - REST API endpoints (/api/moods, /api/settings)
+   - Static file serving
 
 2. **WebSocket Service**
    - Home Assistant real-time integration
    - Entity state monitoring
    - Efficient filtering (monitors ~30 of 1890 entities)
 
-3. **Lighting Functions**
-   - Core lighting logic
-   - Mood processing
-   - AI integration with Ollama
+3. **Vue.js Frontend**
+   - Component-based architecture
+   - Reactive state management
+   - Real-time updates via Socket.IO
+   - Responsive design
 
 4. **Configuration System**
-   - Environment-based config
-   - JSON-based room/mood definitions
+   - Environment-based config (.env)
+   - JSON-based room/mood definitions (data/settings.json)
    - Runtime settings management
 
 ### Data Flow
 ```
-Frontend ↔ Socket.IO ↔ Server ↔ WebSocket Service ↔ Home Assistant
-                          ↕
-                      AI Service (Ollama)
+Vue.js Frontend ↔ Socket.IO ↔ Express Server ↔ WebSocket Service ↔ Home Assistant
+                                    ↕
+                               AI Service (Ollama)
+                                    ↕
+                              File System (settings.json)
+```
+
+### Docker Architecture
+```
+Host System
+├── Docker Container (ai-lights-controller)
+│   ├── Node.js Application (port 3000)
+│   ├── Static Files (public/)
+│   └── Data Volume (data/)
+├── Volume Mounts (development)
+└── Environment Variables
 ```
 
 ## 🔒 Security Guidelines

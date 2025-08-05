@@ -1,0 +1,36 @@
+version: '3.8'
+
+services:
+  ai-lights-dev:
+    build: .
+    container_name: ai-lights-dev
+    ports:
+      - "3000:3000"
+      - "9229:9229"  # Node.js debug port
+    volumes:
+      # Mount entire source for hot reloading
+      - .:/app
+      - /app/node_modules
+      # Persist data directory for debugging
+      - ./data:/app/data
+    environment:
+      - NODE_ENV=development
+      - PORT=3000
+      - DEBUG=true
+    env_file:
+      - .env
+    restart: unless-stopped
+    networks:
+      - ai-lights-dev-network
+    # Override CMD for development - just run directly with node for now
+    command: ["node", "server.js"]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/api/moods"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+networks:
+  ai-lights-dev-network:
+    driver: bridge

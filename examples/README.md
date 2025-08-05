@@ -2,23 +2,69 @@
 
 This directory contains example configurations for different Home Assistant setups.
 
-## Files
+## Current Configuration System
 
-- `basic-setup.json` - Minimal configuration for getting started
-- `advanced-setup.json` - Complex setup with multiple rooms and sensors
-- `wled-setup.json` - Configuration optimized for WLED strips
-- `philips-hue-setup.json` - Configuration for Philips Hue systems
+AI Lights Controller now uses a web-based configuration system. Settings are stored in `data/settings.json` and managed through the web interface at http://localhost:3000.
 
-## Usage
+## Configuration Structure
 
-1. Copy an example that matches your setup
-2. Rename to `rooms.json` in the `src/config/` directory
-3. Customize entity names to match your Home Assistant
-4. Test with `npm run test:websocket`
+The application uses the following configuration format in `data/settings.json`:
 
-## Customization Tips
+```json
+{
+  "global_sensors": {
+    "weather": "weather.entity_name",
+    "temperature": "sensor.temperature",
+    "humidity": "sensor.humidity",
+    "motion": "binary_sensor.motion",
+    "occupancy": "binary_sensor.occupancy"
+  },
+  "weather_to_mood": {
+    "sunny": "bright",
+    "cloudy": "natural",
+    "rainy": "cozy"
+  },
+  "time_to_mood": {
+    "morning": "energetic",
+    "afternoon": "natural",
+    "evening": "warm",
+    "night": "dim"
+  },
+  "moods": {
+    "bright": {
+      "name": "Bright",
+      "description": "Full brightness for productivity",
+      "brightness": 255,
+      "color_temp": 4000
+    }
+  },
+  "rooms": {
+    "room_key": {
+      "name": "Room Name",
+      "lights": ["light.entity_1", "light.entity_2"],
+      "sensors": {
+        "temperature": "sensor.room_temperature",
+        "motion": "binary_sensor.room_motion"
+      }
+    }
+  }
+}
+```
 
-- **Entity Names**: Use Home Assistant Developer Tools → States to find exact entity names
-- **Room Names**: Use descriptive names that match your physical space
-- **Sensors**: Add temperature, humidity, or occupancy sensors for smarter automation
-- **Priority**: Set room priorities to influence AI decision-making
+## Getting Started
+
+1. **Start the Application**: Use Docker or npm start
+2. **Open Settings**: Click the gear icon in the web interface
+3. **Configure Entities**: Use the Settings modal to configure your Home Assistant entities
+4. **Test Configuration**: Verify WebSocket connection shows your entities
+
+## Configuration Tips
+
+- **Entity Discovery**: The web interface will show available entities from your Home Assistant
+- **Validation**: Settings are validated when saved through the web interface
+- **Backup**: Settings are automatically saved to `data/settings.json`
+- **Testing**: Use the browser console to monitor WebSocket connections and API responses
+
+## Legacy Files
+
+Example files in this directory are for reference only. The application now uses the web-based configuration system.

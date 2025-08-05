@@ -7,8 +7,23 @@ const axios = require('axios');
 
 // Load configuration
 const { HA_URL, HEADERS, ROOMS_CONFIG, MOODS_CONFIG } = require('./src/config/config');
+const ConfigurationManager = require('./src/config/ConfigurationManager');
 const lightingFunctions = require('./src/utils/lighting-functions');
 const haWebSocket = require('./src/services/websocket-service');
+
+// Initialize configuration manager
+const configManager = new ConfigurationManager();
+
+// Helper function to get global sensors from settings
+const getGlobalSensors = () => {
+    try {
+        const settings = configManager.getSettings();
+        return settings.global_sensors || {};
+    } catch (error) {
+        console.error('❌ Error getting global sensors:', error);
+        return {};
+    }
+};
 
 const app = express();
 const server = http.createServer(app);
@@ -22,7 +37,7 @@ const io = socketIo(server, {
 // Helper function to save rooms.json and refresh WebSocket subscriptions
 function saveRoomsAndRefreshSubscriptions() {
     try {
-        fs.writeFileSync('./rooms.json', JSON.stringify(ROOMS_CONFIG, null, 2));
+        fs.writeFileSync('./data/rooms.json', JSON.stringify(ROOMS_CONFIG, null, 2));
         console.log('💾 Rooms configuration saved');
         
         // Refresh monitored entities in WebSocket service
@@ -209,6 +224,354 @@ app.get('/api/moods', (req, res) => {
     res.json(MOODS_CONFIG.moods);
 });
 
+// Get full mood configuration (including mappings)
+app.get('/api/moods/config', (req, res) => {
+    res.json({
+        moods: MOODS_CONFIG.moods,
+        weather_to_mood: MOODS_CONFIG.weather_to_mood,
+        time_to_mood: MOODS_CONFIG.time_to_mood,
+        room_mood_preferences: MOODS_CONFIG.room_mood_preferences
+    });
+});
+
+// Get single mood by key
+app.get('/api/moods/:moodKey', (req, res) => {
+    try {
+        const { moodKey } = req.params;
+        const mood = MOODS_CONFIG.moods[moodKey];
+        
+        if (!mood) {
+            return res.status(404).json({ error: 'Mood not found' });
+        }
+        
+        res.json({
+            key: moodKey,
+            ...mood
+        });
+    } catch (error) {
+        console.error('❌ Get mood error:', error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// Create a new mood
+app.post('/api/moods', async (req, res) => {
+    try {
+        const { moodKey, moodData } = req.body;
+        
+        if (!moodKey || !moodData) {
+            return res.status(400).json({ error: 'Missing mood key or data' });
+        }
+        
+        if (MOODS_CONFIG.moods[moodKey]) {
+            return res.status(409).json({ error: 'Mood already exists' });
+        }
+        
+        // Validate mood data structure
+        if (!moodData.name || !moodData.description) {
+            return res.status(400).json({ error: 'Mood must have name and description' });
+        }
+        
+        MOODS_CONFIG.moods[moodKey] = moodData;
+        
+        // Save to file using ConfigurationManager
+        const configManager = require('./src/config/config').configManager;
+        await configManager.saveMoodsConfig(MOODS_CONFIG);
+        
+        console.log(`🎨 Created new mood: ${moodData.name} (${moodKey})`);
+        res.json({ success: true, message: 'Mood created successfully', moodKey });
+    } catch (error) {
+        console.error('❌ Create mood error:', error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// Update an existing mood
+app.put('/api/moods/:moodKey', async (req, res) => {
+    try {
+        const { moodKey } = req.params;
+        const { moodData } = req.body;
+        
+        if (!MOODS_CONFIG.moods[moodKey]) {
+            return res.status(404).json({ error: 'Mood not found' });
+        }
+        
+        // Validate mood data structure
+        if (!moodData.name || !moodData.description) {
+            return res.status(400).json({ error: 'Mood must have name and description' });
+        }
+        
+        MOODS_CONFIG.moods[moodKey] = moodData;
+        
+        // Save to file using ConfigurationManager
+        const configManager = require('./src/config/config').configManager;
+        await configManager.saveMoodsConfig(MOODS_CONFIG);
+        
+        console.log(`🎨 Updated mood: ${moodData.name} (${moodKey})`);
+        res.json({ success: true, message: 'Mood updated successfully' });
+    } catch (error) {
+        console.error('❌ Update mood error:', error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// Delete a mood
+app.delete('/api/moods/:moodKey', async (req, res) => {
+    try {
+        const { moodKey } = req.params;
+        
+        if (!MOODS_CONFIG.moods[moodKey]) {
+            return res.status(404).json({ error: 'Mood not found' });
+        }
+        
+        if (moodKey === 'off' || moodKey === 'bright') {
+            return res.status(400).json({ error: 'Cannot delete system required moods (off, bright)' });
+        }
+        
+        const moodName = MOODS_CONFIG.moods[moodKey].name;
+        delete MOODS_CONFIG.moods[moodKey];
+        
+        // Remove mood from mappings
+        Object.keys(MOODS_CONFIG.weather_to_mood).forEach(weather => {
+            if (MOODS_CONFIG.weather_to_mood[weather] === moodKey) {
+                delete MOODS_CONFIG.weather_to_mood[weather];
+            }
+        });
+        
+        Object.keys(MOODS_CONFIG.time_to_mood).forEach(time => {
+            if (MOODS_CONFIG.time_to_mood[time] === moodKey) {
+                delete MOODS_CONFIG.time_to_mood[time];
+            }
+        });
+        
+        // Remove from room preferences
+        Object.keys(MOODS_CONFIG.room_mood_preferences).forEach(roomKey => {
+            const prefs = MOODS_CONFIG.room_mood_preferences[roomKey];
+            Object.keys(prefs).forEach(prefKey => {
+                if (prefs[prefKey] === moodKey) {
+                    delete prefs[prefKey];
+                }
+                if (prefs.override_weather) {
+                    Object.keys(prefs.override_weather).forEach(weather => {
+                        if (prefs.override_weather[weather] === moodKey) {
+                            delete prefs.override_weather[weather];
+                        }
+                    });
+                }
+            });
+        });
+        
+        // Save to file using ConfigurationManager
+        const configManager = require('./src/config/config').configManager;
+        await configManager.saveMoodsConfig(MOODS_CONFIG);
+        
+        console.log(`🗑️ Deleted mood: ${moodName} (${moodKey})`);
+        res.json({ success: true, message: 'Mood deleted successfully' });
+    } catch (error) {
+        console.error('❌ Delete mood error:', error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// Duplicate a mood
+app.post('/api/moods/:moodKey/duplicate', async (req, res) => {
+    try {
+        const { moodKey } = req.params;
+        const { newMoodKey, newName } = req.body;
+        
+        if (!MOODS_CONFIG.moods[moodKey]) {
+            return res.status(404).json({ error: 'Source mood not found' });
+        }
+        
+        if (MOODS_CONFIG.moods[newMoodKey]) {
+            return res.status(409).json({ error: 'Target mood key already exists' });
+        }
+        
+        // Create duplicate with new name
+        const originalMood = MOODS_CONFIG.moods[moodKey];
+        const duplicatedMood = {
+            ...originalMood,
+            name: newName || `${originalMood.name} Copy`,
+            description: `Copy of ${originalMood.description}`
+        };
+        
+        MOODS_CONFIG.moods[newMoodKey] = duplicatedMood;
+        
+        // Save to file using ConfigurationManager
+        const configManager = require('./src/config/config').configManager;
+        await configManager.saveMoodsConfig(MOODS_CONFIG);
+        
+        console.log(`📋 Duplicated mood: ${originalMood.name} → ${duplicatedMood.name} (${newMoodKey})`);
+        res.json({ success: true, message: 'Mood duplicated successfully', moodKey: newMoodKey });
+    } catch (error) {
+        console.error('❌ Duplicate mood error:', error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// Preview a mood on specific lights (temporary application)
+app.post('/api/moods/:moodKey/preview', async (req, res) => {
+    try {
+        const { moodKey } = req.params;
+        const { lights, duration = 5 } = req.body; // duration in seconds
+        
+        const mood = MOODS_CONFIG.moods[moodKey];
+        if (!mood) {
+            return res.status(404).json({ error: 'Mood not found' });
+        }
+        
+        if (!lights || lights.length === 0) {
+            return res.status(400).json({ error: 'No lights specified for preview' });
+        }
+        
+        // Store original states
+        const originalStates = {};
+        for (const lightEntity of lights) {
+            try {
+                const state = await lightingFunctions.getState(lightEntity);
+                originalStates[lightEntity] = {
+                    state: state.state,
+                    brightness: state.attributes?.brightness,
+                    rgb_color: state.attributes?.rgb_color,
+                    color_temp: state.attributes?.color_temp
+                };
+            } catch (error) {
+                console.warn(`Could not get original state for ${lightEntity}:`, error.message);
+            }
+        }
+        
+        // Apply mood
+        const results = await lightingFunctions.controlLightsMood(lights, moodKey);
+        
+        // Schedule restoration
+        setTimeout(async () => {
+            try {
+                for (const lightEntity of lights) {
+                    const originalState = originalStates[lightEntity];
+                    if (originalState) {
+                        if (originalState.state === 'off') {
+                            await lightingFunctions.turnOffLight(lightEntity);
+                        } else {
+                            const restoreData = { entity_id: lightEntity };
+                            if (originalState.brightness) restoreData.brightness = originalState.brightness;
+                            if (originalState.rgb_color) restoreData.rgb_color = originalState.rgb_color;
+                            if (originalState.color_temp) restoreData.color_temp = originalState.color_temp;
+                            
+                            await axios.post(`${HA_URL}/api/services/light/turn_on`, restoreData, { headers: HEADERS });
+                        }
+                    }
+                }
+                console.log(`🔄 Restored original states after ${duration}s preview of ${mood.name}`);
+            } catch (error) {
+                console.error('❌ Error restoring lights after preview:', error);
+            }
+        }, duration * 1000);
+        
+        res.json({ 
+            success: true, 
+            message: `Previewing ${mood.name} for ${duration} seconds`,
+            results,
+            originalStates: Object.keys(originalStates)
+        });
+    } catch (error) {
+        console.error('❌ Preview mood error:', error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// Export moods configuration
+app.get('/api/moods/export', (req, res) => {
+    const exportData = {
+        moods: MOODS_CONFIG.moods,
+        weather_to_mood: MOODS_CONFIG.weather_to_mood,
+        time_to_mood: MOODS_CONFIG.time_to_mood,
+        exported_at: new Date().toISOString(),
+        version: "1.0"
+    };
+    
+    res.setHeader('Content-Type', 'application/json');
+    res.setHeader('Content-Disposition', 'attachment; filename="moods-export.json"');
+    res.json(exportData);
+});
+
+// Import moods configuration
+app.post('/api/moods/import', async (req, res) => {
+    try {
+        const { importData, options = {} } = req.body;
+        
+        if (!importData || !importData.moods) {
+            return res.status(400).json({ error: 'Invalid import data format' });
+        }
+        
+        const { 
+            overwriteExisting = false, 
+            importMappings = true,
+            selectedMoods = null // null means import all
+        } = options;
+        
+        let imported = 0;
+        let skipped = 0;
+        let errors = [];
+        
+        // Import moods
+        const moodsToImport = selectedMoods ? 
+            Object.fromEntries(Object.entries(importData.moods).filter(([key]) => selectedMoods.includes(key))) :
+            importData.moods;
+            
+        for (const [moodKey, moodData] of Object.entries(moodsToImport)) {
+            try {
+                if (MOODS_CONFIG.moods[moodKey] && !overwriteExisting) {
+                    skipped++;
+                    continue;
+                }
+                
+                // Validate mood data
+                if (!moodData.name || !moodData.description) {
+                    errors.push(`${moodKey}: Missing required fields`);
+                    continue;
+                }
+                
+                MOODS_CONFIG.moods[moodKey] = moodData;
+                imported++;
+            } catch (error) {
+                errors.push(`${moodKey}: ${error.message}`);
+            }
+        }
+        
+        // Import mappings if requested
+        if (importMappings) {
+            if (importData.weather_to_mood) {
+                MOODS_CONFIG.weather_to_mood = { 
+                    ...MOODS_CONFIG.weather_to_mood, 
+                    ...importData.weather_to_mood 
+                };
+            }
+            if (importData.time_to_mood) {
+                MOODS_CONFIG.time_to_mood = { 
+                    ...MOODS_CONFIG.time_to_mood, 
+                    ...importData.time_to_mood 
+                };
+            }
+        }
+        
+        // Save to file using ConfigurationManager
+        const configManager = require('./src/config/config').configManager;
+        await configManager.saveMoodsConfig(MOODS_CONFIG);
+        
+        console.log(`📥 Imported ${imported} moods, skipped ${skipped}, errors: ${errors.length}`);
+        res.json({ 
+            success: true, 
+            imported, 
+            skipped, 
+            errors,
+            message: `Successfully imported ${imported} moods` 
+        });
+    } catch (error) {
+        console.error('❌ Import moods error:', error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
 // Set mood for a room
 app.post('/api/rooms/:roomKey/mood', async (req, res) => {
     try {
@@ -277,7 +640,8 @@ app.post('/api/rooms/:roomKey/ai-process', async (req, res) => {
         console.log(`📍 Room found: ${roomConfig.name}`);
         
         // Get current conditions
-        const weather = await lightingFunctions.getState(ROOMS_CONFIG.global_sensors.weather);
+        const globalSensors = getGlobalSensors();
+        const weather = await lightingFunctions.getState(globalSensors.weather);
         const timeOfDay = lightingFunctions.getTimeOfDay();
         const isWork = await lightingFunctions.isWorkHours();
         
@@ -334,8 +698,9 @@ app.post('/api/rooms/:roomKey/ai-process', async (req, res) => {
 // Get system status
 app.get('/api/status', async (req, res) => {
     try {
-        const weather = await lightingFunctions.getState(ROOMS_CONFIG.global_sensors.weather);
-        const holidays = await lightingFunctions.getState(ROOMS_CONFIG.global_sensors.holidays);
+        const globalSensors = getGlobalSensors();
+        const weather = await lightingFunctions.getState(globalSensors.weather);
+        const holidays = await lightingFunctions.getState(globalSensors.holidays);
         const timeOfDay = lightingFunctions.getTimeOfDay();
         const workHours = await lightingFunctions.isWorkHours();
         
@@ -457,13 +822,18 @@ app.post('/api/lights/:entity/toggle', async (req, res) => {
 // Get current settings
 app.get('/api/settings', (req, res) => {
     try {
-        const settings = {
-            global_sensors: ROOMS_CONFIG.global_sensors,
-            weather_to_mood: MOODS_CONFIG.weather_to_mood,
-            time_to_mood: MOODS_CONFIG.time_to_mood,
-            room_mood_preferences: MOODS_CONFIG.room_mood_preferences || {}
+        // Get settings from ConfigurationManager (this reads from settings.json)
+        const settings = configManager.getSettings();
+        
+        // Return the settings directly - no need to merge with ROOMS_CONFIG anymore
+        const responseSettings = {
+            global_sensors: settings.global_sensors || {},
+            weather_to_mood: settings.weather_to_mood || {},
+            time_to_mood: settings.time_to_mood || {},
+            room_mood_preferences: settings.room_mood_preferences || {}
         };
-        res.json(settings);
+        
+        res.json(responseSettings);
     } catch (error) {
         res.status(500).json({ error: error.message });
     }
@@ -474,44 +844,99 @@ app.post('/api/settings', async (req, res) => {
     try {
         const newSettings = req.body;
         
-        // Update rooms.json with global sensors
+        // Get current settings
+        const currentSettings = configManager.getSettings();
+        
+        // Update global sensors in settings.json
         if (newSettings.global_sensors) {
-            ROOMS_CONFIG.global_sensors = {
-                ...ROOMS_CONFIG.global_sensors,
+            currentSettings.global_sensors = {
+                ...currentSettings.global_sensors,
                 ...newSettings.global_sensors
             };
-            
-            saveRoomsAndRefreshSubscriptions();
         }
         
-        // Update moods.json with mappings and preferences
+        // Update weather to mood mappings in settings.json
         if (newSettings.weather_to_mood) {
-            MOODS_CONFIG.weather_to_mood = {
-                ...MOODS_CONFIG.weather_to_mood,
+            currentSettings.weather_to_mood = {
+                ...currentSettings.weather_to_mood,
                 ...newSettings.weather_to_mood
             };
         }
-        
+
+        // Update time to mood mappings in settings.json
         if (newSettings.time_to_mood) {
-            MOODS_CONFIG.time_to_mood = {
-                ...MOODS_CONFIG.time_to_mood,
+            currentSettings.time_to_mood = {
+                ...currentSettings.time_to_mood,
                 ...newSettings.time_to_mood
             };
         }
-        
+
+        // Update room mood preferences in settings.json
         if (newSettings.room_mood_preferences) {
-            MOODS_CONFIG.room_mood_preferences = {
-                ...MOODS_CONFIG.room_mood_preferences,
+            currentSettings.room_mood_preferences = {
+                ...currentSettings.room_mood_preferences,
                 ...newSettings.room_mood_preferences
             };
         }
         
-        fs.writeFileSync('./moods.json', JSON.stringify(MOODS_CONFIG, null, 2));
+        // Save everything to settings.json
+        configManager.saveSettings(currentSettings);
         
-        console.log('🔧 Settings updated successfully');
+        console.log('💾 Settings saved to settings.json');
         res.json({ success: true, message: 'Settings saved successfully' });
     } catch (error) {
         console.error('❌ Settings save error:', error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// Save global entity settings
+app.put('/api/settings/global', async (req, res) => {
+    try {
+        const globalSettings = req.body;
+        
+        // Get current settings from settings.json
+        const currentSettings = configManager.getSettings();
+        
+        // Update global_sensors in settings
+        if (!currentSettings.global_sensors) {
+            currentSettings.global_sensors = {};
+        }
+        
+        // Map the frontend global settings to the backend format
+        if (globalSettings.weatherEntity) {
+            currentSettings.global_sensors.weather = globalSettings.weatherEntity;
+        }
+        if (globalSettings.holidayEntity) {
+            // Store as 'holidays' (plural) to match existing data structure
+            currentSettings.global_sensors.holidays = globalSettings.holidayEntity;
+        }
+        if (globalSettings.temperatureEntity) {
+            currentSettings.global_sensors.temperature = globalSettings.temperatureEntity;
+        }
+        if (globalSettings.humidityEntity) {
+            currentSettings.global_sensors.humidity = globalSettings.humidityEntity;
+        }
+        if (globalSettings.motionEntity) {
+            currentSettings.global_sensors.motion = globalSettings.motionEntity;
+        }
+        if (globalSettings.occupancyEntity) {
+            currentSettings.global_sensors.occupancy = globalSettings.occupancyEntity;
+        }
+        
+        // Save the updated settings to settings.json only
+        configManager.saveSettings(currentSettings);
+        
+        // Update ROOMS_CONFIG in memory for any code that still references it
+        // but don't save it to rooms.json anymore
+        if (!ROOMS_CONFIG.global_sensors) ROOMS_CONFIG.global_sensors = {};
+        ROOMS_CONFIG.global_sensors = { ...currentSettings.global_sensors };
+        
+        console.log('✅ Global settings saved to settings.json:', globalSettings);
+        console.log('✅ Updated global_sensors:', currentSettings.global_sensors);
+        res.json({ success: true, message: 'Global settings saved successfully' });
+    } catch (error) {
+        console.error('❌ Global settings save error:', error);
         res.status(500).json({ error: error.message });
     }
 });
@@ -547,7 +972,7 @@ app.post('/api/settings/reset', async (req, res) => {
         MOODS_CONFIG.time_to_mood = defaultTimeToMood;
         MOODS_CONFIG.room_mood_preferences = {};
         
-        fs.writeFileSync('./moods.json', JSON.stringify(MOODS_CONFIG, null, 2));
+        fs.writeFileSync('./data/moods.json', JSON.stringify(MOODS_CONFIG, null, 2));
         
         console.log('🔄 Settings reset to defaults');
         res.json({ success: true, message: 'Settings reset to defaults' });
@@ -725,7 +1150,9 @@ app.get('/api/discover-entities', async (req, res) => {
             .map(entity => ({
                 entity_id: entity.entity_id,
                 name: entity.attributes.friendly_name || entity.entity_id,
-                state: entity.state
+                friendly_name: entity.attributes.friendly_name || entity.entity_id,
+                state: entity.state,
+                type: 'light'
             }));
             
         const sensors = entities
@@ -733,15 +1160,56 @@ app.get('/api/discover-entities', async (req, res) => {
             .map(entity => ({
                 entity_id: entity.entity_id,
                 name: entity.attributes.friendly_name || entity.entity_id,
+                friendly_name: entity.attributes.friendly_name || entity.entity_id,
                 state: entity.state,
-                unit: entity.attributes.unit_of_measurement
+                unit: entity.attributes.unit_of_measurement,
+                device_class: entity.attributes.device_class,
+                type: 'sensor'
             }));
+
+        const weather = entities
+            .filter(entity => entity.entity_id.startsWith('weather.'))
+            .map(entity => ({
+                entity_id: entity.entity_id,
+                name: entity.attributes.friendly_name || entity.entity_id,
+                friendly_name: entity.attributes.friendly_name || entity.entity_id,
+                state: entity.state,
+                type: 'weather'
+            }));
+
+        const calendars = entities
+            .filter(entity => entity.entity_id.startsWith('calendar.'))
+            .map(entity => ({
+                entity_id: entity.entity_id,
+                name: entity.attributes.friendly_name || entity.entity_id,
+                friendly_name: entity.attributes.friendly_name || entity.entity_id,
+                state: entity.state,
+                type: 'calendar'
+            }));
+
+        const binary_sensors = entities
+            .filter(entity => entity.entity_id.startsWith('binary_sensor.'))
+            .map(entity => ({
+                entity_id: entity.entity_id,
+                name: entity.attributes.friendly_name || entity.entity_id,
+                friendly_name: entity.attributes.friendly_name || entity.entity_id,
+                state: entity.state,
+                device_class: entity.attributes.device_class,
+                type: 'binary_sensor'
+            }));
+
+        // Combine all entities for convenience
+        const allEntities = [...lights, ...sensors, ...weather, ...calendars, ...binary_sensors];
         
-        console.log(`🔍 Discovered ${lights.length} lights and ${sensors.length} sensors`);
+        console.log(`🔍 Discovered ${lights.length} lights, ${sensors.length} sensors, ${weather.length} weather, ${calendars.length} calendars, ${binary_sensors.length} binary_sensors`);
         res.json({ 
             success: true, 
             lights: lights,
-            sensors: sensors
+            sensors: sensors,
+            weather: weather,
+            calendars: calendars,
+            binary_sensors: binary_sensors,
+            all: allEntities
         });
     } catch (error) {
         console.error('❌ Entity discovery error:', error);
