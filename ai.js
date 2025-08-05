@@ -4,7 +4,7 @@ const path = require('path');
 
 // Load configuration
 const config = require('./src/config/config');
-const { HA_URL, HEADERS, ROOMS_CONFIG, MOODS_CONFIG, OLLAMA_URL } = config;
+const { HA_URL, HEADERS, ROOMS_CONFIG, MOODS_CONFIG, SETTINGS_CONFIG, OLLAMA_URL } = config;
 
 const GLOBAL_SENSORS = ROOMS_CONFIG.global_sensors;
 const ROOMS = ROOMS_CONFIG.rooms;
@@ -695,7 +695,7 @@ async function isWorkHours() {
 }
 
 async function determineMood(roomKey, weatherState, timeOfDay) {
-    const roomPrefs = MOODS_CONFIG.room_mood_preferences[roomKey] || {};
+    const roomPrefs = SETTINGS_CONFIG?.room_mood_preferences?.[roomKey] || {};
     const isWork = await isWorkHours();
     
     console.log(`\n🧠 Mood Decision Variables:`);

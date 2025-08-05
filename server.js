@@ -6,7 +6,7 @@ const fs = require('fs');
 const axios = require('axios');
 
 // Load configuration
-const { HA_URL, HEADERS, ROOMS_CONFIG, MOODS_CONFIG } = require('./src/config/config');
+const { HA_URL, HEADERS, ROOMS_CONFIG, MOODS_CONFIG, SETTINGS_CONFIG } = require('./src/config/config');
 const ConfigurationManager = require('./src/config/ConfigurationManager');
 const lightingFunctions = require('./src/utils/lighting-functions');
 const haWebSocket = require('./src/services/websocket-service');
@@ -284,7 +284,7 @@ app.get('/api/moods/config', (req, res) => {
         moods: MOODS_CONFIG.moods,
         weather_to_mood: MOODS_CONFIG.weather_to_mood,
         time_to_mood: MOODS_CONFIG.time_to_mood,
-        room_mood_preferences: MOODS_CONFIG.room_mood_preferences
+        room_mood_preferences: SETTINGS_CONFIG?.room_mood_preferences || {}
     });
 });
 
@@ -402,8 +402,9 @@ app.delete('/api/moods/:moodKey', async (req, res) => {
         });
         
         // Remove from room preferences
-        Object.keys(MOODS_CONFIG.room_mood_preferences).forEach(roomKey => {
-            const prefs = MOODS_CONFIG.room_mood_preferences[roomKey];
+        const settings = configManager.getSettings();
+        Object.keys(settings.room_mood_preferences || {}).forEach(roomKey => {
+            const prefs = settings.room_mood_preferences[roomKey];
             Object.keys(prefs).forEach(prefKey => {
                 if (prefs[prefKey] === moodKey) {
                     delete prefs[prefKey];
@@ -417,6 +418,9 @@ app.delete('/api/moods/:moodKey', async (req, res) => {
                 }
             });
         });
+        
+        // Save updated settings
+        configManager.saveSettings(settings);
         
         // Save to file using ConfigurationManager
         const configManager = require('./src/config/config').configManager;
@@ -1286,7 +1290,11 @@ app.post('/api/settings/reset', async (req, res) => {
         // Reset to defaults
         MOODS_CONFIG.weather_to_mood = defaultWeatherToMood;
         MOODS_CONFIG.time_to_mood = defaultTimeToMood;
-        MOODS_CONFIG.room_mood_preferences = {};
+        
+        // Reset room mood preferences in settings instead of moods config
+        const settings = configManager.getSettings();
+        settings.room_mood_preferences = {};
+        configManager.saveSettings(settings);
         
         fs.writeFileSync('./data/moods.json', JSON.stringify(MOODS_CONFIG, null, 2));
         

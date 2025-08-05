@@ -7,11 +7,13 @@ const RoomCard = {
     },
     emits: ['debug', 'mood-change', 'brightness-change', 'open-light-control', 'refresh-rooms', 'open-camera'],
     setup(props, { emit }) {
-        const { ref, computed, watch, onMounted } = Vue;
+        const { ref, computed, watch, onMounted, onBeforeUnmount } = Vue;
 
         const selectedMood = ref('');
         const userBrightness = ref(0);
         const isUserAdjusting = ref(false);
+        const manualMoodOverride = ref(false); // Track if mood was manually set
+        const manualMoodTimeout = ref(null); // Timeout for manual override
 
         // Calculate average brightness from actual light states
         const averageBrightness = computed(() => {
@@ -36,6 +38,12 @@ const RoomCard = {
         // Detect current mood when component loads or room changes
         const detectCurrentMood = async () => {
             try {
+                // Skip detection if mood was manually set recently
+                if (manualMoodOverride.value) {
+                    console.log(`Skipping mood detection for ${props.roomKey} - manual override active`);
+                    return;
+                }
+                
                 // Check if room data is available
                 if (!props.room || !props.room.lights_status) {
                     console.log(`Room data not ready for ${props.roomKey}, skipping mood detection`);
@@ -82,8 +90,22 @@ const RoomCard = {
             detectCurrentMood();
         });
 
+        // Cleanup timeouts when component is unmounted
+        onBeforeUnmount(() => {
+            if (manualMoodTimeout.value) {
+                clearTimeout(manualMoodTimeout.value);
+            }
+            if (detectCurrentMood.timeoutId) {
+                clearTimeout(detectCurrentMood.timeoutId);
+            }
+        });
+
         // Watch for changes in room lights and re-detect mood
         watch(() => [props.room.lights_on, props.room.lights_status], () => {
+            // Skip if manual override is active
+            if (manualMoodOverride.value) {
+                return;
+            }
             // Debounce the mood detection to avoid too many calls
             clearTimeout(detectCurrentMood.timeoutId);
             detectCurrentMood.timeoutId = setTimeout(detectCurrentMood, 1000);
@@ -91,7 +113,7 @@ const RoomCard = {
 
         // Watch for room data to become available
         watch(() => props.room, (newRoom) => {
-            if (newRoom && newRoom.lights_status) {
+            if (newRoom && newRoom.lights_status && !manualMoodOverride.value) {
                 console.log(`Room data available for ${props.roomKey}, triggering mood detection`);
                 setTimeout(detectCurrentMood, 500);
             }
@@ -160,10 +182,21 @@ const RoomCard = {
             emit('mood-change', props.roomKey, newMood);
             emit('debug', `RoomCard: Mood changed for ${props.roomKey} to ${newMood}`);
             
-            // Re-detect mood after a brief delay to verify the change
-            if (newMood !== 'off') {
-                setTimeout(detectCurrentMood, 3000);
+            // Set manual override to prevent automatic mood detection
+            manualMoodOverride.value = true;
+            
+            // Clear any existing timeout
+            if (manualMoodTimeout.value) {
+                clearTimeout(manualMoodTimeout.value);
             }
+            
+            // Re-enable automatic mood detection after 30 seconds (instead of immediate re-detection)
+            manualMoodTimeout.value = setTimeout(() => {
+                manualMoodOverride.value = false;
+                console.log(`Manual mood override cleared for ${props.roomKey} - automatic detection re-enabled`);
+                // Optionally detect current mood after override expires
+                setTimeout(detectCurrentMood, 1000);
+            }, 30000); // 30 seconds
         };
 
         const handleBrightnessInput = (event) => {
@@ -209,8 +242,14 @@ const RoomCard = {
 
         const aiProcess = async () => {
             try {
-                // First, detect current mood and set dropdown
-                await detectCurrentMood();
+                // Skip AI process if manual override is active
+                if (manualMoodOverride.value) {
+                    console.log(`Skipping AI process for ${props.roomKey} - manual override active`);
+                    if (window.showNotification) {
+                        window.showNotification(`AI process skipped for ${props.roomKey} - manual mood override active`, 'info');
+                    }
+                    return;
+                }
                 
                 emit('debug', `RoomCard: AI process for ${props.roomKey}`);
                 const response = await fetch(`/api/rooms/${props.roomKey}/ai-process`, {
@@ -234,14 +273,27 @@ const RoomCard = {
                     // Update the selected mood to reflect AI's choice
                     selectedMood.value = result.mood;
                     
+                    // Set manual override to prevent automatic mood detection from overriding AI's choice
+                    manualMoodOverride.value = true;
+                    
+                    // Clear any existing timeout
+                    if (manualMoodTimeout.value) {
+                        clearTimeout(manualMoodTimeout.value);
+                    }
+                    
+                    // Re-enable automatic mood detection after 30 seconds (same as manual selection)
+                    manualMoodTimeout.value = setTimeout(() => {
+                        manualMoodOverride.value = false;
+                        console.log(`AI mood override cleared for ${props.roomKey} - automatic detection re-enabled`);
+                        // Optionally detect current mood after override expires
+                        setTimeout(detectCurrentMood, 1000);
+                    }, 30000); // 30 seconds
+                    
                     // Emit the mood change to update the backend/parent components
                     emit('mood-change', props.roomKey, result.mood);
                     
                     // Emit refresh to update room data
                     emit('refresh-rooms');
-                    
-                    // Re-detect mood after a brief delay to confirm
-                    setTimeout(detectCurrentMood, 2000);
                     
                     emit('debug', `RoomCard: AI selected mood "${result.mood}" for ${props.roomKey}${reasonText}`);
                 } else {
@@ -285,6 +337,7 @@ const RoomCard = {
             userBrightness,
             displayBrightness,
             averageBrightness,
+            manualMoodOverride,
             handleMoodChange,
             handleBrightnessInput,
             handleBrightnessChange,
@@ -357,6 +410,7 @@ const RoomCard = {
                         @update:model-value="handleMoodChange"
                         @debug="$emit('debug', $event)">
                     </moods-dropdown>
+                    <span v-if="manualMoodOverride" class="manual-override-indicator" title="Manual mode - automatic mood detection disabled">🔒</span>
                 </div>
                 
                 <div class="room-controls">

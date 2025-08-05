@@ -45,20 +45,20 @@
     },
     "energize": {
       "name": "Energize",
-      "description": "Vibrant morning energy with warm whites and subtle blues",
+      "description": "Vibrant morning energy with warm oranges and energetic yellows",
       "colors": [
-        "#FFE4B5",
-        "#87CEEB",
-        "#F0F8FF",
-        "#FFFACD"
+        "#FFA500",
+        "#FFD700",
+        "#FF8C00",
+        "#FFFF00"
       ],
       "brightness_range": [
-        80,
-        95
+        75,
+        90
       ],
       "color_temp_range": [
-        3500,
-        5000
+        3000,
+        4000
       ],
       "transition_time": 3
     },
@@ -178,20 +178,20 @@
     },
     "winter": {
       "name": "Winter",
-      "description": "Cool, crisp lighting reminiscent of winter days",
+      "description": "Cool, crisp lighting with icy blues and frost-like whites",
       "colors": [
-        "#F0F8FF",
-        "#E6E6FA",
-        "#B0C4DE",
-        "#C0C0C0"
+        "#B0E0E6",
+        "#ADD8E6",
+        "#4682B4",
+        "#87CEFA"
       ],
       "brightness_range": [
-        50,
-        80
+        45,
+        75
       ],
       "color_temp_range": [
-        4000,
-        6000
+        5000,
+        6500
       ],
       "transition_time": 4
     },
@@ -254,37 +254,6 @@
         2400
       ],
       "transition_time": 7
-    }
-  },
-  "room_mood_preferences": {
-    "office": {
-      "work_hours": "focus",
-      "evening": "cozy",
-      "override_weather": {
-        "rainy": "focus",
-        "cloudy": "focus"
-      }
-    },
-    "daves_office": {
-      "work_hours": "focus",
-      "evening": "mellow",
-      "override_weather": {
-        "rainy": "vibe"
-      }
-    },
-    "living_room": {
-      "default": "cozy",
-      "morning": "energize",
-      "override_weather": {
-        "sunny": "bright"
-      }
-    },
-    "bedroom": {
-      "default": "calm",
-      "evening": "mystery",
-      "override_weather": {
-        "rainy": "calm"
-      }
     }
   }
 }
