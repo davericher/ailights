@@ -1,0 +1,592 @@
+/* Mood Manager Styles */
+.mood-manager {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.mood-manager-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding: 20px;
+    background: rgba(255,255,255,0.05);
+    border-radius: 15px;
+    border: 1px solid rgba(255,255,255,0.1);
+}
+
+.mood-manager-header h4 {
+    margin: 0 0 5px 0;
+    color: white;
+    font-size: 1.3em;
+}
+
+.mood-manager-actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.mood-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+    gap: 20px;
+}
+
+.mood-card {
+    background: rgba(255,255,255,0.05);
+    border-radius: 15px;
+    padding: 20px;
+    border: 1px solid rgba(255,255,255,0.1);
+    position: relative;
+    transition: all 0.3s ease;
+}
+
+.mood-card:hover {
+    transform: translateY(-2px);
+    background: rgba(255,255,255,0.08);
+    border-color: rgba(0,184,148,0.3);
+}
+
+.mood-card.system-mood {
+    border-left: 4px solid #00b894;
+}
+
+.mood-card.custom-mood {
+    border-left: 4px solid #0984e3;
+}
+
+.mood-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 15px;
+}
+
+.mood-name {
+    font-size: 1.3em;
+    font-weight: bold;
+    color: white;
+    margin: 0;
+    flex: 1;
+}
+
+.mood-actions {
+    display: flex;
+    gap: 5px;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+}
+
+.mood-card:hover .mood-actions {
+    opacity: 1;
+}
+
+.mood-action-btn {
+    background: rgba(255,255,255,0.1);
+    border: none;
+    color: white;
+    padding: 6px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.9em;
+    transition: all 0.3s ease;
+    min-width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.mood-action-btn:hover {
+    background: rgba(255,255,255,0.2);
+    transform: scale(1.05);
+}
+
+.mood-action-btn.edit { 
+    background: rgba(0,184,148,0.3); 
+}
+.mood-action-btn.duplicate { 
+    background: rgba(116,185,255,0.3); 
+}
+.mood-action-btn.delete { 
+    background: rgba(255,107,107,0.3); 
+}
+.mood-action-btn.preview { 
+    background: rgba(255,165,0,0.3); 
+}
+
+.mood-description {
+    color: rgba(255,255,255,0.8);
+    margin-bottom: 15px;
+    font-size: 0.9em;
+    line-height: 1.4;
+    min-height: 2.8em;
+}
+
+.mood-properties {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 15px;
+}
+
+.mood-property {
+    background: rgba(0,0,0,0.2);
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-size: 0.85em;
+}
+
+.mood-property-label {
+    color: rgba(255,255,255,0.6);
+    font-size: 0.75em;
+    margin-bottom: 2px;
+}
+
+.mood-property-value {
+    color: white;
+    font-weight: bold;
+}
+
+.mood-colors {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 15px;
+    flex-wrap: wrap;
+}
+
+.mood-color-dot {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.3);
+    cursor: pointer;
+    transition: all 0.3s ease;
+    position: relative;
+}
+
+.mood-color-dot:hover {
+    transform: scale(1.2);
+    border-color: white;
+    box-shadow: 0 0 10px rgba(255,255,255,0.3);
+}
+
+.mood-color-dot.more-colors {
+    background: linear-gradient(45deg, #333, #666);
+    font-size: 0.7em;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-weight: bold;
+}
+
+.mood-stats {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 15px;
+    border-top: 1px solid rgba(255,255,255,0.1);
+    font-size: 0.8em;
+    color: rgba(255,255,255,0.6);
+}
+
+/* Mood Editor Modal */
+.mood-editor-modal {
+    background: rgba(255,255,255,0.1);
+    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(20px);
+    border-radius: 20px;
+    padding: 30px;
+    max-width: 800px;
+    max-height: 90vh;
+    width: 90%;
+    border: 1px solid rgba(255,255,255,0.2);
+    overflow-y: auto;
+}
+
+.mood-editor-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 25px;
+    padding-bottom: 15px;
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+}
+
+.mood-editor-header h3 {
+    color: white;
+    margin: 0;
+    font-size: 1.4em;
+}
+
+.mood-editor-form {
+    display: grid;
+    gap: 20px;
+}
+
+.form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 15px;
+}
+
+.form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.form-group.full-width {
+    grid-column: span 2;
+}
+
+.form-group label {
+    color: rgba(255,255,255,0.9);
+    font-weight: bold;
+    font-size: 0.9em;
+}
+
+.form-group input,
+.form-group textarea,
+.form-group select {
+    background: rgba(255,255,255,0.1);
+    border: 1px solid rgba(255,255,255,0.3);
+    border-radius: 8px;
+    padding: 10px 12px;
+    color: white;
+    font-size: 0.9em;
+    transition: all 0.3s ease;
+}
+
+.form-group input:focus,
+.form-group textarea:focus,
+.form-group select:focus {
+    outline: none;
+    border-color: #00b894;
+    background: rgba(255,255,255,0.15);
+}
+
+.form-group textarea {
+    resize: vertical;
+    min-height: 80px;
+    font-family: inherit;
+}
+
+.form-group input::placeholder,
+.form-group textarea::placeholder {
+    color: rgba(255,255,255,0.5);
+}
+
+.form-group select option {
+    background: #2a5298;
+    color: white;
+}
+
+.color-picker-group {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+    gap: 15px;
+    align-items: center;
+    padding: 15px;
+    background: rgba(0,0,0,0.2);
+    border-radius: 10px;
+}
+
+.color-picker-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+}
+
+.color-picker-item input[type="color"] {
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.3);
+    cursor: pointer;
+    background: none;
+    padding: 0;
+    transition: all 0.3s ease;
+}
+
+.color-picker-item input[type="color"]:hover {
+    border-color: white;
+    transform: scale(1.1);
+}
+
+.color-remove {
+    background: rgba(255,107,107,0.8);
+    border: none;
+    color: white;
+    padding: 4px 8px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 0.8em;
+    transition: all 0.3s ease;
+}
+
+.color-remove:hover:not(:disabled) {
+    background: rgba(255,107,107,1);
+    transform: scale(1.05);
+}
+
+.color-remove:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.add-color-btn {
+    background: rgba(0,184,148,0.3);
+    border: 2px dashed rgba(0,184,148,0.6);
+    color: #00b894;
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5em;
+    font-weight: bold;
+    transition: all 0.3s ease;
+}
+
+.add-color-btn:hover {
+    background: rgba(0,184,148,0.5);
+    border-color: #00b894;
+    transform: scale(1.05);
+}
+
+.mood-editor-actions {
+    display: flex;
+    gap: 15px;
+    justify-content: flex-end;
+    margin-top: 25px;
+    padding-top: 20px;
+    border-top: 1px solid rgba(255,255,255,0.1);
+}
+
+/* Import/Export Modal */
+.import-export-modal {
+    background: rgba(255,255,255,0.1);
+    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(20px);
+    border-radius: 20px;
+    padding: 30px;
+    max-width: 500px;
+    width: 90%;
+    border: 1px solid rgba(255,255,255,0.2);
+}
+
+.import-export-content {
+    margin-top: 20px;
+}
+
+.import-export-content h4 {
+    color: white;
+    margin: 0 0 15px 0;
+    font-size: 1.1em;
+}
+
+.file-drop-zone {
+    border: 2px dashed rgba(255,255,255,0.3);
+    border-radius: 10px;
+    padding: 30px 20px;
+    text-align: center;
+    transition: all 0.3s ease;
+    background: rgba(0,0,0,0.1);
+}
+
+.file-drop-zone:hover {
+    border-color: #00b894;
+    background: rgba(0,184,148,0.1);
+}
+
+/* Loading State */
+.loading-state {
+    text-align: center;
+    padding: 40px 20px;
+    color: rgba(255,255,255,0.7);
+}
+
+.loading-state p {
+    margin: 0;
+    font-size: 1.1em;
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+    .mood-grid {
+        grid-template-columns: 1fr;
+    }
+    
+    .mood-manager-header {
+        flex-direction: column;
+        gap: 15px;
+        align-items: stretch;
+    }
+    
+    .mood-manager-actions {
+        justify-content: center;
+    }
+    
+    .form-row {
+        grid-template-columns: 1fr;
+    }
+    
+    .form-group.full-width {
+        grid-column: span 1;
+    }
+    
+    .color-picker-group {
+        grid-template-columns: repeat(auto-fit, minmax(60px, 1fr));
+        gap: 10px;
+    }
+    
+    .mood-editor-modal {
+        width: 95%;
+        padding: 20px;
+        max-height: 95vh;
+    }
+}
+
+/* Animation for mood actions */
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.mood-actions {
+    animation: fadeInUp 0.3s ease;
+}
+
+/* Smooth transitions for all interactive elements */
+.mood-card,
+.mood-action-btn,
+.color-picker-item input,
+.add-color-btn,
+.file-drop-zone {
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Preview Modal Styles */
+.preview-modal {
+    background: rgba(20, 20, 20, 0.95);
+    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(20px);
+    border-radius: 20px;
+    padding: 30px;
+    max-width: 500px;
+    width: 90%;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+}
+
+.preview-content {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.room-select {
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 10px;
+    padding: 12px 15px;
+    color: white;
+    font-size: 14px;
+    width: 100%;
+    transition: all 0.3s ease;
+}
+
+.room-select:focus {
+    outline: none;
+    border-color: rgba(0, 184, 148, 0.5);
+    background: rgba(255, 255, 255, 0.15);
+}
+
+.room-select option {
+    background: rgba(20, 20, 20, 0.95);
+    color: white;
+    padding: 10px;
+}
+
+.preview-actions {
+    display: flex;
+    gap: 15px;
+    justify-content: flex-end;
+}
+
+.preview-status {
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 10px;
+    padding: 20px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.status-indicator {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 15px;
+    color: rgba(255, 255, 255, 0.9);
+    font-size: 14px;
+}
+
+.status-spinner {
+    width: 16px;
+    height: 16px;
+    border: 2px solid rgba(255, 255, 255, 0.3);
+    border-top: 2px solid #00b894;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+.progress-bar {
+    width: 100%;
+    height: 6px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 3px;
+    overflow: hidden;
+}
+
+.progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #00b894, #00cec9);
+    border-radius: 3px;
+    transition: width 0.3s ease;
+    box-shadow: 0 0 10px rgba(0, 184, 148, 0.3);
+}
+
+/* Responsive adjustments for preview modal */
+@media (max-width: 768px) {
+    .preview-modal {
+        width: 95%;
+        padding: 20px;
+        max-height: 90vh;
+        overflow-y: auto;
+    }
+    
+    .preview-actions {
+        flex-direction: column;
+        gap: 10px;
+    }
+    
+    .preview-actions .btn {
+        width: 100%;
+    }
+}

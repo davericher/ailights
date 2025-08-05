@@ -4,13 +4,15 @@ services:
   ai-lights-controller:
     build: .
     ports:
-      - "3000:3000"
+      - "3001:3000"
     environment:
       - NODE_ENV=production
     env_file:
       - .env
     volumes:
       - ./src/config:/app/src/config:ro
+      - ./src/utils:/app/src/utils:ro
+      - ./data:/app/data:rw
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "node", "-e", "require('http').get('http://localhost:3000/api/status', (res) => { process.exit(res.statusCode === 200 ? 0 : 1) })"]
@@ -18,28 +20,8 @@ services:
       timeout: 10s
       retries: 3
       start_period: 40s
-    depends_on:
-      - ollama
     networks:
       - ai-lights-network
-
-  ollama:
-    image: ollama/ollama:latest
-    ports:
-      - "11434:11434"
-    volumes:
-      - ollama_data:/root/.ollama
-    restart: unless-stopped
-    networks:
-      - ai-lights-network
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:11434/api/version"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-
-volumes:
-  ollama_data:
 
 networks:
   ai-lights-network:

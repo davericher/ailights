@@ -257,7 +257,9 @@ app.get('/api/moods/:moodKey', (req, res) => {
 // Create a new mood
 app.post('/api/moods', async (req, res) => {
     try {
-        const { moodKey, moodData } = req.body;
+        // Handle direct mood data format (with key included)
+        const moodData = req.body;
+        const moodKey = moodData.key;
         
         if (!moodKey || !moodData) {
             return res.status(400).json({ error: 'Missing mood key or data' });
@@ -290,14 +292,15 @@ app.post('/api/moods', async (req, res) => {
 app.put('/api/moods/:moodKey', async (req, res) => {
     try {
         const { moodKey } = req.params;
-        const { moodData } = req.body;
+        // Handle both nested moodData and direct body formats
+        const moodData = req.body.moodData || req.body;
         
         if (!MOODS_CONFIG.moods[moodKey]) {
             return res.status(404).json({ error: 'Mood not found' });
         }
         
         // Validate mood data structure
-        if (!moodData.name || !moodData.description) {
+        if (!moodData || !moodData.name || !moodData.description) {
             return res.status(400).json({ error: 'Mood must have name and description' });
         }
         

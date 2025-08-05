@@ -1,5 +1,5 @@
 const axios = require('axios');
-const { HA_URL, HEADERS, ROOMS_CONFIG, MOODS_CONFIG, OLLAMA_URL } = require('../config/config');
+const { HA_URL, HEADERS, ROOMS_CONFIG, MOODS_CONFIG, SETTINGS_CONFIG, OLLAMA_URL } = require('../config/config');
 
 // --- UTILITY FUNCTIONS ---
 async function getState(entityId) {
@@ -147,7 +147,7 @@ async function isWorkHours() {
 }
 
 async function determineMood(roomKey, weatherState, timeOfDay) {
-    const roomPrefs = MOODS_CONFIG.room_mood_preferences[roomKey] || {};
+    const roomPrefs = SETTINGS_CONFIG?.room_mood_preferences?.[roomKey] || {};
     const isWork = await isWorkHours();
     
     if (isWork && roomPrefs.work_hours) {
@@ -169,12 +169,12 @@ async function determineMood(roomKey, weatherState, timeOfDay) {
         return roomPrefs.default;
     }
     
-    if (MOODS_CONFIG.weather_to_mood[weatherState]) {
-        return MOODS_CONFIG.weather_to_mood[weatherState];
+    if (SETTINGS_CONFIG?.weather_to_mood?.[weatherState]) {
+        return SETTINGS_CONFIG.weather_to_mood[weatherState];
     }
     
-    if (MOODS_CONFIG.time_to_mood[timeOfDay]) {
-        return MOODS_CONFIG.time_to_mood[timeOfDay];
+    if (SETTINGS_CONFIG?.time_to_mood?.[timeOfDay]) {
+        return SETTINGS_CONFIG.time_to_mood[timeOfDay];
     }
     
     return 'cozy';

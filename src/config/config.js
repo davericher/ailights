@@ -33,10 +33,12 @@ const configManager = new ConfigurationManager();
 // Load configurations from data directory
 let ROOMS_CONFIG;
 let MOODS_CONFIG;
+let SETTINGS_CONFIG;
 
 try {
     ROOMS_CONFIG = configManager.getRoomsConfig();
     MOODS_CONFIG = configManager.getMoodsConfig();
+    SETTINGS_CONFIG = configManager.getSettings();
     
     console.log('✅ Configuration loaded successfully');
     console.log(`📁 Data directory: ${path.join(__dirname, '../../data')}`);
@@ -58,5 +60,6 @@ module.exports = {
     HEADERS,
     ROOMS_CONFIG,
     MOODS_CONFIG,
+    SETTINGS_CONFIG,
     configManager  // Export the manager for direct access
 };

@@ -797,7 +797,12 @@ const SettingsModal = {
 
                     <!-- Moods Tab -->
                     <div v-if="activeTab === 'moods'" class="settings-section active">
-                        <p>Mood management coming soon...</p>
+                        <mood-manager 
+                            :moods="moods"
+                            :rooms="rooms"
+                            @debug="handleDebug"
+                            @refresh-moods="$emit('refresh-moods')">
+                        </mood-manager>
                     </div>
 
                     <!-- Rooms Tab -->

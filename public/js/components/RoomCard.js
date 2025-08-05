@@ -7,12 +7,13 @@ const RoomCard = {
     },
     emits: ['debug', 'mood-change', 'brightness-change', 'open-light-control', 'refresh-rooms'],
     setup(props, { emit }) {
-        const { ref, computed } = Vue;
+        const { ref, computed, watch } = Vue;
 
         const selectedMood = ref('');
-        const brightness = ref(0);
+        const userBrightness = ref(0);
+        const isUserAdjusting = ref(false);
 
-        // Calculate average brightness
+        // Calculate average brightness from actual light states
         const averageBrightness = computed(() => {
             const lightsOn = props.room.lights_status?.filter(light => light.state === 'on') || [];
             if (lightsOn.length === 0) return 0;
@@ -24,8 +25,20 @@ const RoomCard = {
             return Math.round((totalBrightness / lightsOn.length) / 255 * 100);
         });
 
-        // Initialize brightness
-        brightness.value = averageBrightness.value;
+        // Use average brightness unless user is actively adjusting
+        const displayBrightness = computed(() => {
+            return isUserAdjusting.value ? userBrightness.value : averageBrightness.value;
+        });
+
+        // Initialize user brightness with current average
+        userBrightness.value = averageBrightness.value;
+
+        // Watch for changes in averageBrightness and update userBrightness if not actively adjusting
+        watch(averageBrightness, (newValue) => {
+            if (!isUserAdjusting.value) {
+                userBrightness.value = newValue;
+            }
+        });
 
         const handleMoodChange = (newMood) => {
             selectedMood.value = newMood;
@@ -34,11 +47,14 @@ const RoomCard = {
         };
 
         const handleBrightnessInput = (event) => {
-            brightness.value = event.target.value;
+            isUserAdjusting.value = true;
+            userBrightness.value = parseInt(event.target.value);
         };
 
         const handleBrightnessChange = (event) => {
-            const newBrightness = event.target.value;
+            const newBrightness = parseInt(event.target.value);
+            userBrightness.value = newBrightness;
+            isUserAdjusting.value = false; // Allow automatic updates again
             emit('brightness-change', props.roomKey, newBrightness);
             emit('debug', `RoomCard: Brightness changed for ${props.roomKey} to ${newBrightness}%`);
         };
@@ -133,7 +149,8 @@ const RoomCard = {
 
         return {
             selectedMood,
-            brightness,
+            userBrightness,
+            displayBrightness,
             averageBrightness,
             handleMoodChange,
             handleBrightnessInput,
@@ -173,14 +190,14 @@ const RoomCard = {
             <div class="brightness-control">
                 <div class="brightness-label">
                     <span>💡 Room Brightness</span>
-                    <span class="brightness-value">{{ brightness }}%</span>
+                    <span class="brightness-value">{{ displayBrightness }}%</span>
                 </div>
                 <input 
                     type="range" 
                     class="brightness-slider" 
                     min="0" 
                     max="100" 
-                    :value="brightness"
+                    :value="displayBrightness"
                     @input="handleBrightnessInput"
                     @change="handleBrightnessChange">
             </div>
