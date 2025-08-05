@@ -5,7 +5,7 @@
  * Tests the Home Assistant WebSocket integration independently
  */
 
-const haWebSocket = require('./websocket-service');
+const haWebSocket = require('../src/services/websocket-service');
 
 console.log('🧪 Testing Home Assistant WebSocket Integration...\n');
 

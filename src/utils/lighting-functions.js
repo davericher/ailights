@@ -1,5 +1,5 @@
 const axios = require('axios');
-const { HA_URL, HEADERS, ROOMS_CONFIG, MOODS_CONFIG } = require('./config');
+const { HA_URL, HEADERS, ROOMS_CONFIG, MOODS_CONFIG, OLLAMA_URL } = require('../config/config');
 
 // --- UTILITY FUNCTIONS ---
 async function getState(entityId) {

@@ -3,7 +3,8 @@ const fs = require('fs');
 const path = require('path');
 
 // Load configuration
-const { HA_URL, OLLAMA_URL, HA_TOKEN, HEADERS, ROOMS_CONFIG, MOODS_CONFIG } = require('./config');
+const config = require('./src/config/config');
+const { HA_URL, HEADERS, ROOMS_CONFIG, MOODS_CONFIG, OLLAMA_URL } = config;
 
 const GLOBAL_SENSORS = ROOMS_CONFIG.global_sensors;
 const ROOMS = ROOMS_CONFIG.rooms;

@@ -37,6 +37,7 @@
 
         .status-bar {
             background: rgba(255,255,255,0.1);
+            -webkit-backdrop-filter: blur(10px);
             backdrop-filter: blur(10px);
             border-radius: 15px;
             padding: 20px;
@@ -77,6 +78,7 @@
             cursor: pointer;
             font-size: 1em;
             transition: all 0.3s ease;
+            -webkit-backdrop-filter: blur(10px);
             backdrop-filter: blur(10px);
         }
 
@@ -101,6 +103,7 @@
 
         .room-card {
             background: rgba(255,255,255,0.1);
+            -webkit-backdrop-filter: blur(10px);
             backdrop-filter: blur(10px);
             border-radius: 20px;
             padding: 25px;
@@ -220,6 +223,135 @@
             color: white;
         }
 
+        .brightness-control {
+            grid-column: span 2;
+            margin-bottom: 15px;
+            padding: 15px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 10px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .brightness-label {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+            font-size: 0.9em;
+            color: rgba(255,255,255,0.9);
+        }
+
+        .brightness-value {
+            font-weight: bold;
+            color: #00b894;
+        }
+
+        .brightness-slider {
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: rgba(255,255,255,0.2);
+            outline: none;
+            -webkit-appearance: none;
+            appearance: none;
+        }
+
+        .brightness-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #00b894;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(0,184,148,0.5);
+        }
+
+        .brightness-slider::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #00b894;
+            cursor: pointer;
+            border: none;
+            box-shadow: 0 0 10px rgba(0,184,148,0.5);
+        }
+
+        .brightness-slider:hover::-webkit-slider-thumb {
+            background: #00a085;
+            box-shadow: 0 0 15px rgba(0,184,148,0.7);
+        }
+
+        .brightness-slider:hover::-moz-range-thumb {
+            background: #00a085;
+            box-shadow: 0 0 15px rgba(0,184,148,0.7);
+        }
+
+        /* Brightness Loading States */
+        .brightness-control.loading {
+            opacity: 0.8;
+            pointer-events: none;
+        }
+
+        .brightness-control.loading .brightness-label {
+            position: relative;
+        }
+
+        .brightness-control.loading .brightness-value::after {
+            content: '';
+            position: absolute;
+            margin-left: 8px;
+            width: 12px;
+            height: 12px;
+            border: 2px solid rgba(0,184,148,0.3);
+            border-top: 2px solid #00b894;
+            border-radius: 50%;
+            animation: brightness-spin 0.8s linear infinite;
+        }
+
+        .brightness-control.loading .brightness-slider {
+            background: linear-gradient(90deg, 
+                rgba(0,184,148,0.6) 0%, 
+                rgba(0,184,148,0.3) 50%, 
+                rgba(0,184,148,0.6) 100%);
+            background-size: 200% 100%;
+            animation: brightness-pulse 1.5s ease-in-out infinite;
+        }
+
+        .brightness-control.loading .brightness-slider::-webkit-slider-thumb {
+            background: #00b894;
+            box-shadow: 0 0 12px rgba(0,184,148,0.8);
+            animation: brightness-glow 1s ease-in-out infinite alternate;
+        }
+
+        .brightness-control.loading .brightness-slider::-moz-range-thumb {
+            background: #00b894;
+            box-shadow: 0 0 12px rgba(0,184,148,0.8);
+            animation: brightness-glow 1s ease-in-out infinite alternate;
+        }
+
+        @keyframes brightness-spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        @keyframes brightness-pulse {
+            0% { background-position: -200% 0; }
+            100% { background-position: 200% 0; }
+        }
+
+        @keyframes brightness-glow {
+            0% { box-shadow: 0 0 8px rgba(0,184,148,0.6); }
+            100% { box-shadow: 0 0 20px rgba(0,184,148,1); }
+        }
+
+        /* Debounce visual feedback */
+        .brightness-control.adjusting .brightness-value {
+            color: #ffa500;
+            font-weight: bold;
+            text-shadow: 0 0 8px rgba(255,165,0,0.5);
+        }
+
         .btn.small {
             padding: 8px 16px;
             font-size: 0.9em;
@@ -265,6 +397,7 @@
             height: 100%;
             background: rgba(0,0,0,0.8);
             z-index: 2000;
+            -webkit-backdrop-filter: blur(5px);
             backdrop-filter: blur(5px);
         }
 
@@ -276,6 +409,7 @@
 
         .modal-content {
             background: rgba(255,255,255,0.1);
+            -webkit-backdrop-filter: blur(20px);
             backdrop-filter: blur(20px);
             border-radius: 20px;
             padding: 30px;
@@ -711,6 +845,22 @@
                 grid-template-columns: 1fr;
             }
         }
+
+        /* Additional utility classes */
+        .settings-button {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+        }
+
+        .settings-description {
+            color: rgba(255,255,255,0.7);
+            margin-bottom: 15px;
+        }
+
+        .add-room-container {
+            margin-bottom: 20px;
+        }
     </style>
 </head>
 <body>
@@ -718,7 +868,7 @@
         <div class="header">
             <h1>🏠 AI Lights Controller</h1>
             <p>Intelligent lighting management for your smart home</p>
-            <button class="btn" onclick="openSettings()" style="position: absolute; top: 20px; right: 20px;">⚙️ Settings</button>
+            <button class="btn settings-button" onclick="openSettings()">⚙️ Settings</button>
         </div>
 
         <div class="status-bar" id="statusBar">
@@ -894,6 +1044,52 @@
             if (statusElement) {
                 statusElement.textContent = new_state.state;
             }
+            
+            // Update room brightness slider if this is a light entity
+            if (entity_id.startsWith('light.')) {
+                updateRoomBrightnessSliders(entity_id, new_state);
+            }
+        }
+
+        // Update room brightness sliders when individual lights change
+        function updateRoomBrightnessSliders(lightEntity, newState) {
+            // Find which room(s) contain this light
+            Object.entries(rooms).forEach(([roomKey, room]) => {
+                // Skip updates if this room's brightness is currently being adjusted by user
+                if (brightnessLocked[roomKey]) {
+                    return;
+                }
+                
+                if (room.lights && room.lights.includes(lightEntity)) {
+                    // Recalculate average brightness for this room
+                    const lightsOn = room.lights_status?.filter(light => {
+                        // Update the specific light's state in our local data
+                        if (light.entity === lightEntity) {
+                            light.state = newState.state;
+                            light.brightness = newState.attributes?.brightness;
+                        }
+                        return light.state === 'on';
+                    }) || [];
+                    
+                    let averageBrightness = 0;
+                    if (lightsOn.length > 0) {
+                        const totalBrightness = lightsOn.reduce((sum, light) => {
+                            return sum + (light.brightness || 255);
+                        }, 0);
+                        averageBrightness = Math.round((totalBrightness / lightsOn.length) / 255 * 100);
+                    }
+                    
+                    // Update the slider and display only if not currently being adjusted
+                    const slider = document.getElementById(`brightness-${roomKey}`);
+                    const valueDisplay = document.getElementById(`brightness-value-${roomKey}`);
+                    const brightnessControl = slider?.closest('.brightness-control');
+                    
+                    if (slider && valueDisplay && !brightnessControl?.classList.contains('loading') && !brightnessControl?.classList.contains('adjusting')) {
+                        slider.value = averageBrightness;
+                        valueDisplay.textContent = `${averageBrightness}%`;
+                    }
+                }
+            });
         }
 
         // Initialize the app
@@ -991,6 +1187,16 @@
             for (const [roomKey, room] of Object.entries(rooms)) {
                 if (room.light_count === 0) continue;
 
+                // Calculate average brightness of lights that are on
+                const lightsOn = room.lights_status.filter(light => light.state === 'on');
+                let averageBrightness = 0;
+                if (lightsOn.length > 0) {
+                    const totalBrightness = lightsOn.reduce((sum, light) => {
+                        return sum + (light.brightness || 255); // Default to 255 if no brightness attribute
+                    }, 0);
+                    averageBrightness = Math.round((totalBrightness / lightsOn.length) / 255 * 100);
+                }
+
                 const roomCard = document.createElement('div');
                 roomCard.className = 'room-card';
                 
@@ -1016,6 +1222,21 @@
                                         data-name="${lightName}">
                                     </div>`;
                         }).join('')}
+                    </div>
+                    
+                    <div class="brightness-control">
+                        <div class="brightness-label">
+                            <span>💡 Room Brightness</span>
+                            <span class="brightness-value" id="brightness-value-${roomKey}">${averageBrightness}%</span>
+                        </div>
+                        <input type="range" 
+                               class="brightness-slider" 
+                               id="brightness-${roomKey}"
+                               min="0" 
+                               max="100" 
+                               value="${averageBrightness}"
+                               oninput="handleBrightnessInput('${roomKey}', this.value)"
+                               onchange="updateRoomBrightness('${roomKey}', this.value)">
                     </div>
                     
                     <div class="mood-selector">
@@ -1054,7 +1275,19 @@
                 
                 if (result.success) {
                     showNotification(`${result.room} set to ${mood} mood`, 'success');
+                    
+                    // Refresh room status first
                     await loadRooms();
+                    
+                    // Then update the mood dropdown to show the selected mood
+                    // Wait a bit for the rooms to load
+                    setTimeout(() => {
+                        const moodSelect = document.getElementById(`mood-${roomKey}`);
+                        if (moodSelect) {
+                            moodSelect.value = mood;
+                        }
+                    }, 100);
+                    
                 } else {
                     showNotification(`Failed to set mood: ${result.error}`, 'error');
                 }
@@ -1080,6 +1313,162 @@
                 }
             } catch (error) {
                 showNotification(`Error applying random colors: ${error.message}`, 'error');
+            }
+        }
+
+        // Brightness control state management
+        let brightnessTimeouts = {};
+        let brightnessUpdating = {};
+        let brightnessLocked = {};
+
+        // Handle brightness input for immediate visual feedback
+        function handleBrightnessInput(roomKey, brightness) {
+            const valueDisplay = document.getElementById(`brightness-value-${roomKey}`);
+            const brightnessControl = document.querySelector(`#brightness-${roomKey}`).closest('.brightness-control');
+            
+            // Update display immediately for responsiveness
+            if (valueDisplay) {
+                valueDisplay.textContent = `${brightness}%`;
+            }
+            
+            // Add visual feedback for user interaction
+            if (brightnessControl) {
+                brightnessControl.classList.add('adjusting');
+                // Remove adjusting class after a short delay if no further input
+                clearTimeout(brightnessControl._adjustingTimeout);
+                brightnessControl._adjustingTimeout = setTimeout(() => {
+                    if (!brightnessControl.classList.contains('loading')) {
+                        brightnessControl.classList.remove('adjusting');
+                    }
+                }, 200);
+            }
+        }
+
+        // Debounced brightness update with visual feedback
+        function updateRoomBrightness(roomKey, brightness) {
+            const brightnessControl = document.querySelector(`#brightness-${roomKey}`).closest('.brightness-control');
+            const valueDisplay = document.getElementById(`brightness-value-${roomKey}`);
+            
+            // Update display immediately for responsiveness
+            if (valueDisplay) {
+                valueDisplay.textContent = `${brightness}%`;
+            }
+            
+            // Add visual feedback for user interaction
+            if (brightnessControl) {
+                brightnessControl.classList.add('adjusting');
+            }
+            
+            // Clear existing timeout
+            if (brightnessTimeouts[roomKey]) {
+                clearTimeout(brightnessTimeouts[roomKey]);
+            }
+            
+            // Debounce the actual API call
+            brightnessTimeouts[roomKey] = setTimeout(async () => {
+                await executeBrightnessUpdate(roomKey, brightness);
+            }, 300); // 300ms debounce
+        }
+
+        // Execute the actual brightness update with loading states
+        async function executeBrightnessUpdate(roomKey, brightness) {
+            // Prevent concurrent updates for the same room
+            if (brightnessUpdating[roomKey]) {
+                return;
+            }
+            
+            const brightnessControl = document.querySelector(`#brightness-${roomKey}`).closest('.brightness-control');
+            const valueDisplay = document.getElementById(`brightness-value-${roomKey}`);
+            
+            try {
+                // Mark as updating and add loading state
+                brightnessUpdating[roomKey] = true;
+                brightnessLocked[roomKey] = true;
+                
+                if (brightnessControl) {
+                    brightnessControl.classList.remove('adjusting');
+                    brightnessControl.classList.add('loading');
+                }
+
+                const room = rooms[roomKey];
+                if (!room) return;
+
+                // Handle turning lights off (0% brightness)
+                if (brightness == 0) {
+                    const lightsOn = room.lights_status.filter(light => light.state === 'on');
+                    const promises = lightsOn.map(light => 
+                        fetch(`/api/lights/${light.entity}/control`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ state: 'off' })
+                        })
+                    );
+                    
+                    await Promise.all(promises);
+                    showNotification(`${room.name} lights turned off`, 'success');
+                    return;
+                }
+
+                // Convert percentage to brightness value (1-255)
+                const brightnessValue = Math.max(1, Math.round((brightness / 100) * 255));
+
+                // Get all lights in the room
+                const allLights = room.lights_status || [];
+                const lightsOn = allLights.filter(light => light.state === 'on');
+
+                const promises = [];
+
+                // Update brightness for lights that are already on
+                lightsOn.forEach(light => {
+                    promises.push(
+                        fetch(`/api/lights/${light.entity}/control`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                state: 'on',
+                                brightness: brightnessValue
+                            })
+                        })
+                    );
+                });
+
+                // If no lights are on but brightness is being adjusted, turn on all available lights
+                if (lightsOn.length === 0 && brightnessValue > 0) {
+                    allLights.filter(light => light.state === 'off' && light.state !== 'unavailable').forEach(light => {
+                        promises.push(
+                            fetch(`/api/lights/${light.entity}/control`, {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                    state: 'on',
+                                    brightness: brightnessValue
+                                })
+                            })
+                        );
+                    });
+                    
+                    showNotification(`Turned on ${room.name} lights at ${brightness}%`, 'success');
+                } else if (lightsOn.length > 0) {
+                    showNotification(`${room.name} brightness set to ${brightness}%`, 'success');
+                }
+
+                await Promise.all(promises);
+                
+            } catch (error) {
+                console.error('Error updating room brightness:', error);
+                showNotification(`Error updating brightness: ${error.message}`, 'error');
+            } finally {
+                // Remove loading state
+                brightnessUpdating[roomKey] = false;
+                
+                if (brightnessControl) {
+                    brightnessControl.classList.remove('loading', 'adjusting');
+                }
+                
+                // Unlock after a brief delay to allow WebSocket updates to come in
+                setTimeout(() => {
+                    brightnessLocked[roomKey] = false;
+                }, 1000);
             }
         }
 
@@ -1136,7 +1525,22 @@
                 
                 if (result.success) {
                     showNotification(`All lights turned ${action}`, 'success');
+                    
+                    // Refresh room status first
                     await loadRooms();
+                    
+                    // Then update all mood dropdowns to reflect the global action
+                    // Wait a bit for the rooms to load
+                    setTimeout(() => {
+                        const moodValue = action === 'on' ? 'bright' : 'off';
+                        Object.keys(rooms).forEach(roomKey => {
+                            const moodSelect = document.getElementById(`mood-${roomKey}`);
+                            if (moodSelect) {
+                                moodSelect.value = moodValue;
+                            }
+                        });
+                    }, 100);
+                    
                 } else {
                     showNotification(`Failed to turn lights ${action}: ${result.error}`, 'error');
                 }
@@ -2064,7 +2468,7 @@
             <div id="settings-weather" class="settings-section">
                 <div class="settings-group">
                     <h4>🌤️ Weather to Mood Mapping</h4>
-                    <p style="color: rgba(255,255,255,0.7); margin-bottom: 15px;">Configure which mood to use for each weather condition</p>
+                    <p class="settings-description">Configure which mood to use for each weather condition</p>
                     <div class="weather-mood-grid" id="weatherMoodGrid">
                         <!-- Weather mappings will be populated here -->
                     </div>
@@ -2075,7 +2479,7 @@
             <div id="settings-time" class="settings-section">
                 <div class="settings-group">
                     <h4>🕐 Time to Mood Mapping</h4>
-                    <p style="color: rgba(255,255,255,0.7); margin-bottom: 15px;">Configure which mood to use for each time of day</p>
+                    <p class="settings-description">Configure which mood to use for each time of day</p>
                     <div class="time-mood-grid" id="timeMoodGrid">
                         <!-- Time mappings will be populated here -->
                     </div>
@@ -2086,7 +2490,7 @@
             <div id="settings-rooms" class="settings-section">
                 <div class="settings-group">
                     <h4>🏠 Room-Specific Preferences</h4>
-                    <p style="color: rgba(255,255,255,0.7); margin-bottom: 15px;">Override default behavior for specific rooms</p>
+                    <p class="settings-description">Override default behavior for specific rooms</p>
                     <div class="room-prefs-grid" id="roomPrefsGrid">
                         <!-- Room preferences will be populated here -->
                     </div>
@@ -2097,9 +2501,9 @@
             <div id="settings-config" class="settings-section">
                 <div class="settings-group">
                     <h4>🏗️ Room Configuration</h4>
-                    <p style="color: rgba(255,255,255,0.7); margin-bottom: 15px;">Add, edit, or remove rooms and their associated lights and sensors</p>
+                    <p class="settings-description">Add, edit, or remove rooms and their associated lights and sensors</p>
                     
-                    <div style="margin-bottom: 20px;">
+                    <div class="add-room-container">
                         <button class="btn success" onclick="addNewRoom()">➕ Add New Room</button>
                         <button class="btn" onclick="discoverEntities()">🔍 Discover Entities</button>
                     </div>

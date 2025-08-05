@@ -1,0 +1,32 @@
+{
+  "global_sensors": {
+    "weather": "weather.home",
+    "holidays": "calendar.holidays"
+  },
+  "rooms": {
+    "living_room": {
+      "name": "Living Room",
+      "lights": [
+        "light.living_room_main",
+        "light.living_room_lamp"
+      ],
+      "sensors": {},
+      "rules": {
+        "description": "Main living area",
+        "priority": "normal"
+      }
+    },
+    "bedroom": {
+      "name": "Bedroom", 
+      "lights": [
+        "light.bedroom_ceiling",
+        "light.bedside_lamp"
+      ],
+      "sensors": {},
+      "rules": {
+        "description": "Master bedroom",
+        "priority": "sleep_comfort"
+      }
+    }
+  }
+}

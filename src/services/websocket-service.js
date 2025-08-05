@@ -1,6 +1,6 @@
 const WebSocket = require('ws');
 const EventEmitter = require('events');
-const { HA_URL, HA_TOKEN } = require('./config');
+const { HA_URL, HA_TOKEN } = require('../config/config');
 
 class HomeAssistantWebSocket extends EventEmitter {
     constructor() {
@@ -152,9 +152,10 @@ class HomeAssistantWebSocket extends EventEmitter {
 
     getMonitoredEntities() {
         try {
-            // Re-read the file each time to get fresh data
-            delete require.cache[require.resolve('./rooms.json')];
-            const { rooms, global_sensors } = require('./rooms.json');
+            // Use data directory instead of config directory
+            const roomsPath = require.resolve('../../data/rooms.json');
+            delete require.cache[roomsPath];
+            const { rooms, global_sensors } = require('../../data/rooms.json');
             const entities = new Set();
             
             if (global_sensors) {

@@ -6,9 +6,9 @@ const fs = require('fs');
 const axios = require('axios');
 
 // Load configuration
-const { HA_URL, HEADERS, ROOMS_CONFIG, MOODS_CONFIG } = require('./config');
-const lightingFunctions = require('./lighting-functions');
-const haWebSocket = require('./websocket-service');
+const { HA_URL, HEADERS, ROOMS_CONFIG, MOODS_CONFIG } = require('./src/config/config');
+const lightingFunctions = require('./src/utils/lighting-functions');
+const haWebSocket = require('./src/services/websocket-service');
 
 const app = express();
 const server = http.createServer(app);
@@ -51,8 +51,9 @@ haWebSocket.connect();
 // WebSocket event handlers
 haWebSocket.on('authenticated', () => {
     console.log('✅ Home Assistant WebSocket authenticated successfully');
-    // Load initial states
-    haWebSocket.getAllStates();
+    // Note: getAllStates() is called automatically by the websocket service
+    // Broadcast health update to connected clients
+    io.emit('websocket_health', haWebSocket.getHealthStatus());
 });
 
 haWebSocket.on('state_changed', (data) => {
@@ -104,11 +105,6 @@ io.on('connection', (socket) => {
     socket.on('disconnect', () => {
         console.log(`🔌 Frontend client disconnected: ${socket.id}`);
     });
-});
-
-// Broadcast WebSocket health updates to all clients
-haWebSocket.on('authenticated', () => {
-    io.emit('websocket_health', haWebSocket.getHealthStatus());
 });
 
 haWebSocket.on('states_loaded', () => {

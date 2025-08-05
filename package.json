@@ -1,26 +1,49 @@
 {
-  "name": "ai-lights",
+  "name": "ai-lights-controller",
   "version": "1.0.0",
-  "description": "AI-powered Home Assistant light controller using Ollama",
-  "main": "ai.js",
+  "description": "Intelligent lighting automation for Home Assistant using AI",
+  "main": "server.js",
   "scripts": {
-    "start": "node ai.js",
-    "web": "node server.js",
-    "dev": "node server.js",
+    "start": "node server.js",
+    "dev": "NODE_ENV=development node server.js",
+    "cli": "node ai.js",
     "setup": "cp env.template .env && echo 'Created .env file from template. Please edit it with your actual values.'",
-    "test-websocket": "node test-websocket.js",
+    "test": "npm run test:websocket",
+    "test:websocket": "node tests/test-websocket.js",
+    "lint": "echo 'Linting placeholder - add ESLint configuration'",
+    "build": "echo 'Build placeholder - add build process if needed'",
+    "docker:build": "docker build -t ai-lights-controller .",
+    "docker:run": "docker-compose up",
     "help": "node ai.js --help",
     "list": "node ai.js --list",
     "ha-rooms": "node ai.js --ha-rooms",
-    "moods": "node ai.js --list-moods",
-    "office": "node ai.js office",
-    "vibe": "node ai.js --mood vibe --mood-room daves_office",
-    "cozy": "node ai.js --mood cozy --mood-room daves_office",
-    "focus": "node ai.js --mood focus --mood-room daves_office",
-    "midnight": "node ai.js --mood midnight --mood-room daves_office",
-    "random": "node ai.js --random-color --random-room daves_office",
-    "random-living": "node ai.js --random-color --random-room living_room",
-    "all": "node ai.js"
+    "moods": "node ai.js --list-moods"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/daverigby/ai-lights-controller.git"
+  },
+  "keywords": [
+    "home-assistant",
+    "ai",
+    "ollama",
+    "smart-home",
+    "lighting",
+    "automation",
+    "iot",
+    "nodejs",
+    "websocket",
+    "real-time"
+  ],
+  "author": "Dave Rigby",
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/daverigby/ai-lights-controller/issues"
+  },
+  "homepage": "https://github.com/daverigby/ai-lights-controller#readme",
+  "engines": {
+    "node": ">=16.0.0",
+    "npm": ">=8.0.0"
   },
   "dependencies": {
     "axios": "^1.6.0",
@@ -28,13 +51,5 @@
     "express": "^4.21.2",
     "socket.io": "^4.8.1",
     "ws": "^8.18.3"
-  },
-  "keywords": [
-    "home-assistant",
-    "ai",
-    "ollama",
-    "smart-home"
-  ],
-  "author": "",
-  "license": "MIT"
+  }
 }

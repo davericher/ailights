@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const ConfigurationManager = require('./ConfigurationManager');
 
 // Load environment variables
 require('dotenv').config();
@@ -8,6 +9,7 @@ require('dotenv').config();
 const HA_URL = process.env.HA_URL || "http://localhost:8123";
 const OLLAMA_URL = process.env.OLLAMA_URL || "http://localhost:11434";
 const HA_TOKEN = process.env.HA_TOKEN;
+const PORT = process.env.PORT || 3000;
 
 // Validate required environment variables
 if (!HA_TOKEN) {
@@ -22,18 +24,24 @@ if (!HA_URL) {
     process.exit(1);
 }
 
-// Load configurations
+// Initialize configuration manager
+const configManager = new ConfigurationManager();
+
+// Migrate from old config if needed
+configManager.migrateFromOldConfig();
+
+// Load configurations from data directory
 let ROOMS_CONFIG;
 let MOODS_CONFIG;
 
 try {
-    const configPath = path.join(__dirname, 'rooms.json');
-    ROOMS_CONFIG = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+    ROOMS_CONFIG = configManager.getRoomsConfig();
+    MOODS_CONFIG = configManager.getMoodsConfig();
     
-    const moodsPath = path.join(__dirname, 'moods.json');
-    MOODS_CONFIG = JSON.parse(fs.readFileSync(moodsPath, 'utf8'));
+    console.log('✅ Configuration loaded successfully');
+    console.log(`📁 Data directory: ${path.join(__dirname, '../../data')}`);
 } catch (error) {
-    console.error('Error loading configuration files:', error.message);
+    console.error('❌ Error loading configuration files:', error.message);
     process.exit(1);
 }
 
@@ -46,7 +54,9 @@ module.exports = {
     HA_URL,
     OLLAMA_URL,
     HA_TOKEN,
+    PORT,
     HEADERS,
     ROOMS_CONFIG,
-    MOODS_CONFIG
+    MOODS_CONFIG,
+    configManager  // Export the manager for direct access
 };
