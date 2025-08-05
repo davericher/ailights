@@ -116,6 +116,82 @@ body {
     padding: 0 20px 20px 20px; /* Remove top padding since title bar has its own */
 }
 
+/* Global Select Styling - Ensure proper contrast across all themes */
+select {
+    width: 100%;
+    padding: 0.75rem;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: var(--card-bg);
+    color: var(--text-primary);
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: var(--transition);
+    /* Ensure proper background for all browsers */
+    background-color: var(--card-bg);
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+    /* Add dropdown arrow */
+    background-image: url("data:image/svg+xml;charset=utf-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23999' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M2 5l6 6 6-6'/%3e%3c/svg%3e");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+    background-size: 16px 12px;
+    padding-right: 2.5rem;
+}
+
+select:focus {
+    outline: none;
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 3px rgba(108, 92, 231, 0.1);
+}
+
+select option {
+    background: var(--card-bg);
+    color: var(--text-primary);
+    padding: 0.5rem;
+    /* Ensure proper contrast for option text */
+    font-weight: normal;
+}
+
+/* Enhanced styling for different themes */
+body[data-theme="dark"] select {
+    background-color: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.15);
+    color: #f3f4f6;
+}
+
+body[data-theme="dark"] select option {
+    background-color: #1f2937;
+    color: #f3f4f6;
+}
+
+body[data-theme="light"] select {
+    background-color: rgba(255, 255, 255, 0.9);
+    border-color: rgba(0, 0, 0, 0.15);
+    color: #1f2937;
+    /* Light theme dropdown arrow */
+    background-image: url("data:image/svg+xml;charset=utf-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23333' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M2 5l6 6 6-6'/%3e%3c/svg%3e");
+}
+
+body[data-theme="light"] select option {
+    background-color: #ffffff;
+    color: #1f2937;
+}
+
+body[data-theme="default"] select,
+body:not([data-theme]) select {
+    background-color: rgba(108, 92, 231, 0.12);
+    border-color: rgba(108, 92, 231, 0.3);
+    color: #e0e6ed;
+}
+
+body[data-theme="default"] select option,
+body:not([data-theme]) select option {
+    background-color: #1a1a2e;
+    color: #e0e6ed;
+}
+
 /* Global Color Inheritance */
 .room-card, .modal, .settings-content, .btn, input, select, textarea {
     color: var(--text-primary);
@@ -693,33 +769,9 @@ body {
     box-shadow: 0 4px 12px rgba(108, 92, 231, 0.6);
 }
 
-/* Mood Selector */
+/* Mood Selector - inherits from global select styles */
 .mood-selector {
     margin-bottom: 1.5rem;
-}
-
-.mood-selector select {
-    width: 100%;
-    padding: 0.75rem;
-    border: 1px solid var(--border-color);
-    border-radius: 8px;
-    background: rgba(255, 255, 255, 0.05);
-    color: var(--text-primary);
-    font-size: 0.9rem;
-    cursor: pointer;
-    transition: var(--transition);
-}
-
-.mood-selector select:focus {
-    outline: none;
-    border-color: var(--primary-color);
-    box-shadow: 0 0 0 3px rgba(108, 92, 231, 0.1);
-}
-
-.mood-selector select option {
-    background: var(--dark-bg);
-    color: var(--text-primary);
-    padding: 0.5rem;
 }
 
 /* Room Controls */
@@ -884,27 +936,7 @@ body {
     min-width: 180px;
 }
 
-.setting-control select {
-    width: 100%;
-    padding: 0.5rem;
-    border: 1px solid var(--border-color);
-    border-radius: 6px;
-    background: rgba(255, 255, 255, 0.05);
-    color: var(--text-primary);
-    cursor: pointer;
-    transition: var(--transition);
-}
-
-.setting-control select:focus {
-    outline: none;
-    border-color: var(--primary-color);
-    box-shadow: 0 0 0 2px rgba(108, 92, 231, 0.1);
-}
-
-.setting-control select option {
-    background: var(--dark-bg);
-    color: var(--text-primary);
-}
+/* Setting control selects inherit from global select styles */
 
 /* Modal Footer */
 .modal-footer {
@@ -1554,20 +1586,10 @@ body {
     box-shadow: 0 0 8px rgba(108, 92, 231, 0.3);
 }
 
+/* Sensor type select - inherits from global select but with specific width */
 .sensor-type-select {
     width: 120px;
-    padding: 0.6rem;
-    border: 1px solid var(--border-color);
-    border-radius: 6px;
-    background: rgba(255, 255, 255, 0.05);
-    color: var(--text-primary);
     font-size: 0.85rem;
-}
-
-.sensor-type-select:focus {
-    outline: none;
-    border-color: var(--primary-color);
-    box-shadow: 0 0 8px rgba(108, 92, 231, 0.3);
 }
 
 .btn.small {
@@ -1764,11 +1786,12 @@ body {
     font-size: 0.9rem;
 }
 
+/* Preferences form controls - enhanced for better contrast */
 .preference-item .form-control {
     padding: 0.6rem;
-    border: 1px solid rgba(255, 255, 255, 0.2);
+    border: 1px solid rgba(255, 255, 255, 0.25);
     border-radius: 6px;
-    background: rgba(255, 255, 255, 0.05);
+    background: var(--card-bg);
     color: var(--text-primary);
     font-size: 0.9rem;
     transition: var(--transition);

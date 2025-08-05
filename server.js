@@ -6,7 +6,7 @@ const fs = require('fs');
 const axios = require('axios');
 
 // Load configuration
-const { HA_URL, HEADERS, ROOMS_CONFIG, MOODS_CONFIG, SETTINGS_CONFIG } = require('./src/config/config');
+const { HA_URL, HEADERS, ROOMS_CONFIG, MOODS_CONFIG, SETTINGS_CONFIG, OLLAMA_URL } = require('./src/config/config');
 const ConfigurationManager = require('./src/config/ConfigurationManager');
 const lightingFunctions = require('./src/utils/lighting-functions');
 const haWebSocket = require('./src/services/websocket-service');
@@ -1105,6 +1105,59 @@ app.get('/api/settings', (req, res) => {
         res.json(responseSettings);
     } catch (error) {
         res.status(500).json({ error: error.message });
+    }
+});
+
+// Get available AI models from Ollama
+app.get('/api/ai/models', async (req, res) => {
+    try {
+        console.log(`🤖 Fetching available models from Ollama at ${OLLAMA_URL}`);
+        
+        const response = await axios.get(`${OLLAMA_URL}/api/tags`, {
+            timeout: 5000 // 5 second timeout
+        });
+        
+        if (response.data && response.data.models) {
+            const models = response.data.models.map(model => ({
+                name: model.name,
+                display_name: model.name,
+                size: model.size,
+                modified_at: model.modified_at
+            }));
+            
+            console.log(`✅ Found ${models.length} available models:`, models.map(m => m.name));
+            res.json({
+                success: true,
+                models: models,
+                count: models.length
+            });
+        } else {
+            console.log('⚠️ No models found in Ollama response');
+            res.json({
+                success: true,
+                models: [],
+                count: 0
+            });
+        }
+        
+    } catch (error) {
+        console.error('❌ Error fetching models from Ollama:', error.message);
+        
+        // Provide fallback models if Ollama is unavailable
+        const fallbackModels = [
+            { name: 'phi3:mini', display_name: 'Phi 3 Mini (Recommended)' },
+            { name: 'llama3.2:1b', display_name: 'Llama 3.2 1B' },
+            { name: 'llama2', display_name: 'Llama 2' },
+            { name: 'mistral', display_name: 'Mistral' }
+        ];
+        
+        res.json({
+            success: false,
+            error: error.message,
+            models: fallbackModels,
+            count: fallbackModels.length,
+            fallback: true
+        });
     }
 });
 

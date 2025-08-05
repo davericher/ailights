@@ -47,6 +47,8 @@ const SettingsModal = {
             temperature: 0.7,
             enabled: true
         });
+        const availableAiModels = ref([]);
+        const isLoadingAiModels = ref(false);
         const newRoomName = ref('');
         const editingRoom = ref(null);
         const newEntityInputs = reactive({});
@@ -181,8 +183,13 @@ const SettingsModal = {
                 // Update reactive object while maintaining reactivity
                 Object.assign(timeMoods, newTimeMoods);
 
-                // Load UI and AI preferences
-                loadPreferences();
+                // Load UI and AI preferences first
+                await loadPreferences();
+                
+                // Load available AI models from Ollama (after preferences are loaded so we know current model)
+                if (availableAiModels.value.length === 0) {
+                    await loadAvailableAiModels();
+                }
                 
                 // Pre-load entities if they haven't been loaded yet
                 if (availableEntities.value.length === 0) {
@@ -256,7 +263,7 @@ const SettingsModal = {
             }
         }, { immediate: true, deep: true });
 
-        const showTab = (tabName) => {
+        const showTab = async (tabName) => {
             activeTab.value = tabName;
             emit('debug', `SettingsModal: Switched to tab ${tabName}`);
             
@@ -312,7 +319,14 @@ const SettingsModal = {
             // Load current preferences when switching to preferences tab
             if (tabName === 'preferences') {
                 emit('debug', 'SettingsModal: Loading preferences for Preferences tab');
-                loadPreferences(); // This will read the current DOM theme and update the dropdown
+                await loadPreferences(); // This will read the current DOM theme and update the dropdown
+                // Also ensure AI models are loaded and current model is available
+                if (availableAiModels.value.length === 0) {
+                    await loadAvailableAiModels();
+                } else {
+                    // Models already loaded, but ensure current model is in the dropdown
+                    await ensureCurrentModelAvailable();
+                }
             }
         };
 
@@ -418,7 +432,7 @@ const SettingsModal = {
             }
         };
 
-        const loadPreferences = () => {
+        const loadPreferences = async () => {
             try {
                 emit('debug', `SettingsModal: loadPreferences called`);
                 isLoadingPreferences.value = true; // Disable watcher during loading
@@ -461,6 +475,11 @@ const SettingsModal = {
                 emit('debug', `SettingsModal: Final UI preferences:`, {
                     theme: uiPreferences.theme
                 });
+                
+                // Ensure current model is available in dropdown now that preferences are loaded
+                if (availableAiModels.value.length > 0) {
+                    await ensureCurrentModelAvailable();
+                }
                 
                 isLoadingPreferences.value = false; // Re-enable watcher
             } catch (error) {
@@ -912,6 +931,71 @@ const SettingsModal = {
             }
         };
 
+        const loadAvailableAiModels = async () => {
+            try {
+                isLoadingAiModels.value = true;
+                emit('debug', 'SettingsModal: Loading available AI models...');
+                
+                const response = await fetch('/api/ai/models');
+                const result = await response.json();
+                
+                if (result.success) {
+                    availableAiModels.value = result.models;
+                    emit('debug', `SettingsModal: Loaded ${result.count} AI models:`, result.models.map(m => m.name));
+                    
+                    if (result.fallback) {
+                        emit('debug', 'SettingsModal: Using fallback models - Ollama may be unavailable');
+                    }
+                } else {
+                    // Use fallback models if API fails
+                    availableAiModels.value = result.models || [];
+                    emit('debug', `SettingsModal: Failed to load models, using fallback: ${result.error}`);
+                }
+                
+                // Ensure current model from settings is available in the dropdown
+                await ensureCurrentModelAvailable();
+                
+            } catch (error) {
+                emit('debug', `ERROR loading AI models: ${error.message}`);
+                // Provide basic fallback models
+                availableAiModels.value = [
+                    { name: 'phi3:mini', display_name: 'Phi 3 Mini (Recommended)' },
+                    { name: 'llama3.2:1b', display_name: 'Llama 3.2 1B' },
+                    { name: 'llama2', display_name: 'Llama 2' }
+                ];
+                
+                // Ensure current model from settings is available in the dropdown
+                await ensureCurrentModelAvailable();
+            } finally {
+                isLoadingAiModels.value = false;
+            }
+        };
+
+        const ensureCurrentModelAvailable = async () => {
+            try {
+                // Get the current model from AI preferences (which should be loaded by now)
+                const currentModel = aiPreferences.model || props.currentSettings?.ai_preferences?.model || 'llama2';
+                emit('debug', `SettingsModal: Ensuring current model "${currentModel}" is available in dropdown`);
+                
+                // Check if current model is in the available models list
+                const modelExists = availableAiModels.value.some(model => model.name === currentModel);
+                
+                if (!modelExists && currentModel) {
+                    // Add the current model as an option (it might be a valid model that's not currently available)
+                    emit('debug', `SettingsModal: Current model "${currentModel}" not found in available models, adding it`);
+                    availableAiModels.value.unshift({
+                        name: currentModel,
+                        display_name: `${currentModel} (Current - may be unavailable)`
+                    });
+                }
+                
+                emit('debug', `SettingsModal: Final available models:`, availableAiModels.value.map(m => m.name));
+                emit('debug', `SettingsModal: Current aiPreferences.model set to: "${aiPreferences.model}"`);
+            } catch (error) {
+                emit('debug', `ERROR ensuring current model available: ${error.message}`);
+            }
+        };
+
         // Expose methods for parent component
         return {
             isLoading,
@@ -920,6 +1004,8 @@ const SettingsModal = {
             timeMoods,
             uiPreferences,
             aiPreferences,
+            availableAiModels,
+            isLoadingAiModels,
             weatherConditions,
             timeSlots,
             availableEntities,
@@ -943,6 +1029,8 @@ const SettingsModal = {
             removeSensorFromRoom,
             setCameraForRoom,
             removeCameraFromRoom,
+            loadAvailableAiModels,
+            ensureCurrentModelAvailable,
             saveSettings: saveAllSettings, // Main save button now uses this
             // Computed entity lists
             lightEntities,
@@ -1354,13 +1442,30 @@ const SettingsModal = {
                             
                             <div class="preference-item">
                                 <label for="ai-model-select">AI Model:</label>
-                                <select id="ai-model-select" v-model="aiPreferences.model" class="form-control" :disabled="!aiPreferences.enabled">
-                                    <option value="llama2">Llama 2</option>
-                                    <option value="codellama">Code Llama</option>
-                                    <option value="mistral">Mistral</option>
-                                    <option value="gpt-3.5">GPT-3.5</option>
-                                    <option value="gpt-4">GPT-4</option>
-                                </select>
+                                <div style="display: flex; align-items: center; gap: 8px;">
+                                    <select id="ai-model-select" v-model="aiPreferences.model" class="form-control" :disabled="!aiPreferences.enabled || isLoadingAiModels" style="flex: 1;">
+                                        <option v-if="isLoadingAiModels" value="">Loading models...</option>
+                                        <option v-else-if="availableAiModels.length === 0" value="">No models available</option>
+                                        <option 
+                                            v-else
+                                            v-for="model in availableAiModels" 
+                                            :key="model.name" 
+                                            :value="model.name">
+                                            {{ model.display_name || model.name }}
+                                        </option>
+                                    </select>
+                                    <button 
+                                        type="button" 
+                                        @click="loadAvailableAiModels" 
+                                        :disabled="isLoadingAiModels"
+                                        class="btn btn-small"
+                                        title="Refresh AI models">
+                                        🔄
+                                    </button>
+                                </div>
+                                <small v-if="isLoadingAiModels" class="text-muted">Fetching available models from Ollama...</small>
+                                <small v-else-if="availableAiModels.length === 0" class="text-muted">Ollama may be unavailable - click refresh to try again</small>
+                                <small v-else class="text-muted">{{ availableAiModels.length }} model(s) available</small>
                             </div>
                             
                             <div class="preference-item">
