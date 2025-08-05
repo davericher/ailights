@@ -5,9 +5,9 @@ const RoomCard = {
         room: Object,
         moods: Object
     },
-    emits: ['debug', 'mood-change', 'brightness-change', 'open-light-control', 'refresh-rooms'],
+    emits: ['debug', 'mood-change', 'brightness-change', 'open-light-control', 'refresh-rooms', 'open-camera'],
     setup(props, { emit }) {
-        const { ref, computed, watch } = Vue;
+        const { ref, computed, watch, onMounted } = Vue;
 
         const selectedMood = ref('');
         const userBrightness = ref(0);
@@ -32,6 +32,70 @@ const RoomCard = {
 
         // Initialize user brightness with current average
         userBrightness.value = averageBrightness.value;
+
+        // Detect current mood when component loads or room changes
+        const detectCurrentMood = async () => {
+            try {
+                // Check if room data is available
+                if (!props.room || !props.room.lights_status) {
+                    console.log(`Room data not ready for ${props.roomKey}, skipping mood detection`);
+                    return;
+                }
+                
+                console.log(`Starting mood detection for ${props.roomKey}...`);
+                emit('debug', `RoomCard: Starting mood detection for ${props.roomKey}`);
+                
+                const response = await fetch(`/api/rooms/${props.roomKey}/detect-mood`);
+                console.log(`Mood detection response for ${props.roomKey}:`, response.status);
+                
+                if (response.ok) {
+                    const result = await response.json();
+                    console.log(`Mood detection result for ${props.roomKey}:`, result);
+                    
+                    if (result.detected_mood && result.confidence > 30) {
+                        console.log(`✅ Detected mood "${result.detected_mood}" for ${props.roomKey} with ${result.confidence}% confidence`);
+                        selectedMood.value = result.detected_mood;
+                        console.log(`🎯 selectedMood.value is now: "${selectedMood.value}"`);
+                        emit('debug', `RoomCard: Detected mood "${result.detected_mood}" for ${props.roomKey} (${result.confidence}% confidence)`);
+                        
+                        // Force a re-render by triggering a reactive update
+                        setTimeout(() => {
+                            console.log(`🔄 Verification: selectedMood.value = "${selectedMood.value}"`);
+                        }, 100);
+                    } else {
+                        selectedMood.value = '';
+                        emit('debug', `RoomCard: No clear mood detected for ${props.roomKey} (${result.reason})`);
+                    }
+                } else {
+                    emit('debug', `RoomCard: Failed to detect mood for ${props.roomKey} - HTTP ${response.status}`);
+                }
+            } catch (error) {
+                console.error(`Mood detection error for ${props.roomKey}:`, error);
+                emit('debug', `RoomCard: Error detecting mood for ${props.roomKey}: ${error.message}`);
+            }
+        };
+
+        // Detect mood on component mount and when room lights change
+        onMounted(() => {
+            console.log(`RoomCard mounted for ${props.roomKey}, starting mood detection...`);
+            emit('debug', `RoomCard: Component mounted for ${props.roomKey}, starting mood detection`);
+            detectCurrentMood();
+        });
+
+        // Watch for changes in room lights and re-detect mood
+        watch(() => [props.room.lights_on, props.room.lights_status], () => {
+            // Debounce the mood detection to avoid too many calls
+            clearTimeout(detectCurrentMood.timeoutId);
+            detectCurrentMood.timeoutId = setTimeout(detectCurrentMood, 1000);
+        }, { deep: true });
+
+        // Watch for room data to become available
+        watch(() => props.room, (newRoom) => {
+            if (newRoom && newRoom.lights_status) {
+                console.log(`Room data available for ${props.roomKey}, triggering mood detection`);
+                setTimeout(detectCurrentMood, 500);
+            }
+        }, { immediate: true, deep: true });
 
         // Watch for changes in averageBrightness and update userBrightness if not actively adjusting
         watch(averageBrightness, (newValue) => {
@@ -95,6 +159,11 @@ const RoomCard = {
             selectedMood.value = newMood;
             emit('mood-change', props.roomKey, newMood);
             emit('debug', `RoomCard: Mood changed for ${props.roomKey} to ${newMood}`);
+            
+            // Re-detect mood after a brief delay to verify the change
+            if (newMood !== 'off') {
+                setTimeout(detectCurrentMood, 3000);
+            }
         };
 
         const handleBrightnessInput = (event) => {
@@ -140,6 +209,9 @@ const RoomCard = {
 
         const aiProcess = async () => {
             try {
+                // First, detect current mood and set dropdown
+                await detectCurrentMood();
+                
                 emit('debug', `RoomCard: AI process for ${props.roomKey}`);
                 const response = await fetch(`/api/rooms/${props.roomKey}/ai-process`, {
                     method: 'POST'
@@ -167,6 +239,9 @@ const RoomCard = {
                     
                     // Emit refresh to update room data
                     emit('refresh-rooms');
+                    
+                    // Re-detect mood after a brief delay to confirm
+                    setTimeout(detectCurrentMood, 2000);
                     
                     emit('debug', `RoomCard: AI selected mood "${result.mood}" for ${props.roomKey}${reasonText}`);
                 } else {
@@ -198,6 +273,13 @@ const RoomCard = {
             emit('open-light-control', entity, name, props.roomKey);
         };
 
+        const openCamera = () => {
+            if (props.room.camera) {
+                emit('open-camera', props.room.camera, props.room.name);
+                emit('debug', `RoomCard: Opening camera for ${props.roomKey}: ${props.room.camera}`);
+            }
+        };
+
         return {
             selectedMood,
             userBrightness,
@@ -210,9 +292,11 @@ const RoomCard = {
             randomColors,
             aiProcess,
             openLightControl,
+            openCamera,
             cameraImageUrl,
             dominantColor,
-            cardBackgroundStyle
+            cardBackgroundStyle,
+            detectCurrentMood
         };
     },
     template: `
@@ -220,7 +304,14 @@ const RoomCard = {
             <div class="room-card-overlay">
                 <div class="room-header">
                     <div class="room-title">{{ room.name }}</div>
-                    <div class="room-status">{{ room.lights_on }}/{{ room.light_count }} lights on</div>
+                    <div class="room-status-section">
+                        <div class="room-status">{{ room.lights_on }}/{{ room.light_count }} lights on</div>
+                        <div v-if="room.camera" class="room-camera-icon" @click="openCamera" title="View Camera">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M9 2L7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.65 0-3 1.35-3 3s1.35 3 3 3 3-1.35 3-3-1.35-3-3-3z"/>
+                            </svg>
+                        </div>
+                    </div>
                 </div>
                 
                 <div class="lights-preview">
@@ -259,20 +350,21 @@ const RoomCard = {
                 
                 <div class="mood-selector">
                     <moods-dropdown
-                        v-model="selectedMood"
+                        :model-value="selectedMood"
                         :moods="moods"
                         placeholder="Select a mood..."
                         :include-off="true"
-                        @change="handleMoodChange"
+                        @update:model-value="handleMoodChange"
                         @debug="$emit('debug', $event)">
                     </moods-dropdown>
                 </div>
                 
                 <div class="room-controls">
-                    <button class="btn small success" @click="setMood('bright')">💡 Bright</button>
-                    <button class="btn small primary" @click="setMood('off')">🌙 Off</button>
-                    <button class="btn small" @click="randomColors">🎨 Random</button>
-                    <button class="btn small" @click="aiProcess">🤖 AI</button>
+                    <button class="btn small success" @click="setMood('bright')" title="Bright">💡</button>
+                    <button class="btn small primary" @click="setMood('off')" title="Off">🌙</button>
+                    <button class="btn small" @click="randomColors" title="Random">🎨</button>
+                    <button class="btn small" @click="aiProcess" title="AI">🤖</button>
+                    <button class="btn small" @click="detectCurrentMood" style="background: orange;" title="Detect">🔍</button>
                 </div>
             </div>
         </div>

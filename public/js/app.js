@@ -19,9 +19,17 @@ const App = {
         const currentSettings = ref({});
         const status = ref({
             weather: '',
+            temperature: null,
             timeOfDay: '',
+            currentTime: '',
             workHours: '',
-            holiday: ''
+            holiday: '',
+            connectedClients: 0,
+            haConnected: false,
+            totalConnections: 0,
+            entitiesTracked: 0,
+            entitiesAvailable: 0,
+            entitiesUnavailable: 0
         });
         const socket = ref(null);
         const isConnected = ref(false);
@@ -318,9 +326,17 @@ const App = {
                 const weatherIcon = getWeatherIcon(statusData.weather);
                 const weatherText = formatWeatherText(statusData.weather);
                 status.value.weather = `${weatherIcon} ${weatherText}`;
+                status.value.temperature = statusData.temperature ? `${statusData.temperature}°F` : null;
                 status.value.timeOfDay = toTitleCase(statusData.time_of_day);
+                status.value.currentTime = statusData.current_time || 'Loading...';
                 status.value.workHours = statusData.work_hours ? 'Yes' : 'No';
                 status.value.holiday = statusData.holiday ? toTitleCase(statusData.holiday) : 'None';
+                status.value.connectedClients = statusData.connected_clients || 0;
+                status.value.haConnected = statusData.ha_connected || false;
+                status.value.totalConnections = statusData.total_connections || 0;
+                status.value.entitiesTracked = statusData.entities_tracked || 0;
+                status.value.entitiesAvailable = statusData.entities_available || 0;
+                status.value.entitiesUnavailable = statusData.entities_unavailable || 0;
                 
                 debugLog('loadStatus: Status loaded successfully');
             } catch (error) {
@@ -455,18 +471,55 @@ const App = {
         <div id="app">
             <notification-system></notification-system>
             
-            <!-- Compact Title Bar -->
+            <!-- Enhanced Title Bar -->
             <div class="title-bar">
                 <div class="title-section">
                     <h1>🏠 AI Lights</h1>
                 </div>
                 
                 <div class="info-section">
-                    <div class="info-item" v-html="status.weather || '🌤️'"></div>
-                    <div class="info-item">{{ status.timeOfDay || 'Loading...' }}</div>
-                    <div class="info-item">{{ status.holiday !== 'None' ? '🎉' + status.holiday : '' }}</div>
-                    <div class="info-item websocket-status" :style="{ color: websocketColor }">
-                        {{ websocketStatus.includes('Connected') ? '📡' : '❌' }}
+                    <!-- Weather Section -->
+                    <div class="info-group weather-group">
+                        <div class="info-item primary" v-html="status.weather || '🌤️ Loading...'"></div>
+                        <div v-if="status.temperature" class="info-item secondary">{{ status.temperature }}</div>
+                    </div>
+                    
+                    <div class="info-divider">|</div>
+                    
+                    <!-- Time Section -->
+                    <div class="info-group time-group">
+                        <div class="info-item primary">{{ status.currentTime || 'Loading...' }}</div>
+                        <div class="info-item secondary">{{ status.timeOfDay || 'Loading...' }}</div>
+                    </div>
+                    
+                    <div class="info-divider">|</div>
+                    
+                    <!-- Connections Section -->
+                    <div class="info-group connections-group">
+                        <div class="info-item primary websocket-status" :style="{ color: websocketColor }">
+                            {{ websocketStatus.includes('Connected') ? '📡 Connected' : '❌ Disconnected' }}
+                        </div>
+                        <div class="info-item secondary">{{ status.totalConnections }} total connections</div>
+                    </div>
+                    
+                    <div class="info-divider">|</div>
+                    
+                    <!-- Entities Section -->
+                    <div class="info-group entities-group">
+                        <div class="info-item primary">
+                            🏠 {{ status.entitiesAvailable }}/{{ status.entitiesTracked }} entities
+                        </div>
+                        <div class="info-item secondary" v-if="status.entitiesUnavailable > 0">
+                            {{ status.entitiesUnavailable }} unavailable
+                        </div>
+                        <div class="info-item secondary" v-else>
+                            All entities online
+                        </div>
+                    </div>
+                    
+                    <!-- Holiday Badge (if any) -->
+                    <div v-if="status.holiday !== 'None'" class="holiday-badge">
+                        🎉 {{ status.holiday }}
                     </div>
                 </div>
                 

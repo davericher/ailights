@@ -72,12 +72,14 @@ const MoodsDropdown = {
             :value="modelValue"
             @change="handleChange"
             :disabled="disabled"
-            :class="className">
+            :class="className"
+            :style="modelValue ? 'border: 2px solid green;' : 'border: 1px solid rgba(255,255,255,0.1);'">
             <option value="">{{ placeholder }}</option>
             <option 
                 v-for="option in moodOptions" 
                 :key="option.value" 
-                :value="option.value">
+                :value="option.value"
+                :selected="option.value === modelValue">
                 {{ option.label }}
             </option>
         </select>

@@ -752,6 +752,170 @@ app.post('/api/rooms/:roomKey/ai-process', async (req, res) => {
     }
 });
 
+// Detect current mood of a room based on light states
+app.get('/api/rooms/:roomKey/detect-mood', async (req, res) => {
+    try {
+        const { roomKey } = req.params;
+        console.log(`🔍 Frontend requesting mood detection for room: ${roomKey}`);
+        
+        const roomConfig = ROOMS_CONFIG.rooms[roomKey];
+        if (!roomConfig) {
+            return res.status(404).json({ error: 'Room not found' });
+        }
+        
+        if (!roomConfig.lights || roomConfig.lights.length === 0) {
+            return res.json({ detected_mood: null, reason: 'No lights configured' });
+        }
+        
+        // Get current light states
+        const lightStates = [];
+        for (const lightEntity of roomConfig.lights) {
+            try {
+                const state = await lightingFunctions.getState(lightEntity);
+                if (state.state === 'on') {
+                    lightStates.push({
+                        entity: lightEntity,
+                        brightness: state.attributes?.brightness || 255,
+                        brightness_pct: Math.round(((state.attributes?.brightness || 255) / 255) * 100),
+                        rgb_color: state.attributes?.rgb_color,
+                        color_temp: state.attributes?.color_temp
+                    });
+                }
+            } catch (error) {
+                console.warn(`Could not get state for ${lightEntity}:`, error.message);
+            }
+        }
+        
+        if (lightStates.length === 0) {
+            return res.json({ detected_mood: 'off', reason: 'All lights are off' });
+        }
+        
+        // Calculate average brightness
+        const avgBrightness = lightStates.reduce((sum, light) => sum + light.brightness_pct, 0) / lightStates.length;
+        
+        // Analyze color patterns
+        const coloredLights = lightStates.filter(light => light.rgb_color);
+        const whiteOrTempLights = lightStates.filter(light => !light.rgb_color);
+        
+        // Score each mood against current state
+        const moodScores = {};
+        
+        for (const [moodKey, mood] of Object.entries(MOODS_CONFIG.moods)) {
+            if (moodKey === 'off') continue;
+            
+            let score = 0;
+            let factors = [];
+            
+            // Brightness matching (0-40 points)
+            const [minBright, maxBright] = mood.brightness_range || [0, 100];
+            if (avgBrightness >= minBright && avgBrightness <= maxBright) {
+                const centerBright = (minBright + maxBright) / 2;
+                const brightnessDiff = Math.abs(avgBrightness - centerBright);
+                const brightnessScore = Math.max(0, 40 - (brightnessDiff / 2));
+                score += brightnessScore;
+                factors.push(`brightness: ${Math.round(brightnessScore)}pts (${avgBrightness}% vs ${minBright}-${maxBright}%)`);
+            }
+            
+            // Color matching (0-60 points)
+            if (mood.colors && mood.colors.length > 0) {
+                if (coloredLights.length > 0) {
+                    let colorMatchScore = 0;
+                    let matchingColors = 0;
+                    
+                    for (const light of coloredLights) {
+                        const [r, g, b] = light.rgb_color;
+                        const lightHex = `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`.toUpperCase();
+                        
+                        // Check if this light's color is in the mood's color palette
+                        const isWhiteish = mood.colors.some(color => 
+                            ['#FFFFFF', '#F8F8FF', '#FFFAFA', '#FFF'].includes(color.toUpperCase())
+                        );
+                        
+                        if (!isWhiteish) {
+                            for (const moodColor of mood.colors) {
+                                const colorSimilarity = calculateColorSimilarity(lightHex, moodColor.toUpperCase());
+                                if (colorSimilarity > 0.7) { // 70% similarity threshold
+                                    matchingColors++;
+                                    colorMatchScore += colorSimilarity * 15;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    
+                    if (matchingColors > 0) {
+                        score += Math.min(60, colorMatchScore);
+                        factors.push(`color: ${Math.round(Math.min(60, colorMatchScore))}pts (${matchingColors}/${coloredLights.length} lights match)`);
+                    }
+                } else {
+                    // No colored lights, check if mood is white/temperature based
+                    const isWhiteMood = mood.colors.some(color => 
+                        ['#FFFFFF', '#F8F8FF', '#FFFAFA'].includes(color.toUpperCase())
+                    );
+                    if (isWhiteMood && whiteOrTempLights.length > 0) {
+                        score += 30;
+                        factors.push(`color: 30pts (white mood matches white lights)`);
+                    }
+                }
+            }
+            
+            moodScores[moodKey] = { score, factors, mood: mood.name };
+        }
+        
+        // Find best matching mood
+        const bestMatch = Object.entries(moodScores).reduce((best, [key, data]) => {
+            return data.score > best.score ? { key, ...data } : best;
+        }, { key: null, score: 0 });
+        
+        const detectedMood = bestMatch.score > 30 ? bestMatch.key : null; // Minimum threshold
+        
+        res.json({
+            detected_mood: detectedMood,
+            confidence: Math.round(bestMatch.score),
+            reason: detectedMood ? `Best match with ${Math.round(bestMatch.score)}% confidence` : 'No clear mood pattern detected',
+            analysis: {
+                avg_brightness: Math.round(avgBrightness),
+                lights_on: lightStates.length,
+                colored_lights: coloredLights.length,
+                white_lights: whiteOrTempLights.length,
+                factors: bestMatch.factors || []
+            },
+            all_scores: Object.fromEntries(
+                Object.entries(moodScores).map(([key, data]) => [key, Math.round(data.score)])
+            )
+        });
+        
+    } catch (error) {
+        console.error('Error detecting mood:', error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// Helper function to calculate color similarity
+function calculateColorSimilarity(color1, color2) {
+    const hex1 = color1.replace('#', '');
+    const hex2 = color2.replace('#', '');
+    
+    const r1 = parseInt(hex1.substring(0, 2), 16);
+    const g1 = parseInt(hex1.substring(2, 4), 16);
+    const b1 = parseInt(hex1.substring(4, 6), 16);
+    
+    const r2 = parseInt(hex2.substring(0, 2), 16);
+    const g2 = parseInt(hex2.substring(2, 4), 16);
+    const b2 = parseInt(hex2.substring(4, 6), 16);
+    
+    // Calculate Euclidean distance in RGB space
+    const distance = Math.sqrt(
+        Math.pow(r1 - r2, 2) + 
+        Math.pow(g1 - g2, 2) + 
+        Math.pow(b1 - b2, 2)
+    );
+    
+    // Convert to similarity (0-1, where 1 is identical)
+    const maxDistance = Math.sqrt(3 * Math.pow(255, 2));
+    return 1 - (distance / maxDistance);
+}
+
 // Get system status
 app.get('/api/status', async (req, res) => {
     try {
@@ -761,11 +925,47 @@ app.get('/api/status', async (req, res) => {
         const timeOfDay = lightingFunctions.getTimeOfDay();
         const workHours = await lightingFunctions.isWorkHours();
         
+        // Get temperature if available
+        let temperature = null;
+        try {
+            if (globalSensors.temperature) {
+                const tempData = await lightingFunctions.getState(globalSensors.temperature);
+                temperature = tempData.state ? parseFloat(tempData.state).toFixed(1) : null;
+            }
+        } catch (error) {
+            console.log('Temperature data not available:', error.message);
+        }
+        
+        // Get current time in 12-hour format
+        // Use TZ environment variable if set, otherwise use system default
+        const now = new Date();
+        const timeZone = process.env.TZ || undefined; // Let system determine if no TZ set
+        const currentTime = now.toLocaleTimeString('en-US', { 
+            hour: 'numeric', 
+            minute: '2-digit',
+            hour12: true,
+            ...(timeZone && { timeZone })
+        });
+        
+        // Count connected clients
+        const connectedClients = io.engine.clientsCount || 0;
+        const healthStatus = haWebSocket.getHealthStatus();
+        const haConnected = healthStatus.connected;
+        const totalConnections = connectedClients + (haConnected ? 1 : 0);
+        
         res.json({
             weather: weather.state,
+            temperature: temperature,
             holiday: holidays.state === 'on' ? holidays.attributes?.message || 'Holiday' : null,
             time_of_day: timeOfDay,
+            current_time: currentTime,
             work_hours: workHours,
+            connected_clients: connectedClients,
+            ha_connected: haConnected,
+            total_connections: totalConnections,
+            entities_tracked: healthStatus.totalEntities,
+            entities_available: healthStatus.availableEntities,
+            entities_unavailable: healthStatus.unavailableEntities?.length || 0,
             timestamp: new Date().toISOString()
         });
     } catch (error) {

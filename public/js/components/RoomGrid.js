@@ -21,6 +21,12 @@ const RoomGrid = {
             roomKey: ''
         });
 
+        const cameraModal = ref({
+            visible: false,
+            cameraEntity: '',
+            roomName: ''
+        });
+
         const filteredRooms = computed(() => {
             return Object.entries(props.rooms).filter(([key, room]) => room.light_count > 0);
         });
@@ -163,13 +169,29 @@ const RoomGrid = {
             lightControlModal.value.visible = false;
         };
 
+        const handleOpenCamera = (cameraEntity, roomName) => {
+            cameraModal.value = {
+                visible: true,
+                cameraEntity,
+                roomName
+            };
+            emit('debug', `RoomGrid: Opening camera for ${roomName}: ${cameraEntity}`);
+        };
+
+        const closeCameraModal = () => {
+            cameraModal.value.visible = false;
+        };
+
         return {
             filteredRooms,
             lightControlModal,
+            cameraModal,
             handleMoodChange,
             handleBrightnessChange,
             handleOpenLightControl,
-            closeLightControl
+            handleOpenCamera,
+            closeLightControl,
+            closeCameraModal
         };
     },
     template: `
@@ -183,6 +205,7 @@ const RoomGrid = {
                 @mood-change="handleMoodChange"
                 @brightness-change="handleBrightnessChange"
                 @open-light-control="handleOpenLightControl"
+                @open-camera="handleOpenCamera"
                 @refresh-rooms="$emit('refresh-rooms')"
                 @debug="$emit('debug', $event)">
             </room-card>
@@ -200,6 +223,14 @@ const RoomGrid = {
                 @close="closeLightControl"
                 @debug="$emit('debug', $event)">
             </light-control-modal>
+
+            <camera-modal
+                :visible="cameraModal.visible"
+                :camera-entity="cameraModal.cameraEntity"
+                :room-name="cameraModal.roomName"
+                @close="closeCameraModal"
+                @debug="$emit('debug', $event)">
+            </camera-modal>
         </div>
     `
 };
