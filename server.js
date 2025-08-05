@@ -1082,12 +1082,20 @@ app.get('/api/settings', (req, res) => {
         // Get settings from ConfigurationManager (this reads from settings.json)
         const settings = configManager.getSettings();
         
-        // Return the settings directly - no need to merge with ROOMS_CONFIG anymore
+        // Return the complete settings including UI and AI preferences
         const responseSettings = {
             global_sensors: settings.global_sensors || {},
             weather_to_mood: settings.weather_to_mood || {},
             time_to_mood: settings.time_to_mood || {},
-            room_mood_preferences: settings.room_mood_preferences || {}
+            room_mood_preferences: settings.room_mood_preferences || {},
+            ui_preferences: settings.ui_preferences || {
+                theme: 'default'
+            },
+            ai_preferences: settings.ai_preferences || {
+                model: 'llama2',
+                temperature: 0.7,
+                enabled: true
+            }
         };
         
         res.json(responseSettings);
@@ -1133,6 +1141,22 @@ app.post('/api/settings', async (req, res) => {
             currentSettings.room_mood_preferences = {
                 ...currentSettings.room_mood_preferences,
                 ...newSettings.room_mood_preferences
+            };
+        }
+        
+        // Update UI preferences in settings.json
+        if (newSettings.ui_preferences) {
+            currentSettings.ui_preferences = {
+                ...currentSettings.ui_preferences,
+                ...newSettings.ui_preferences
+            };
+        }
+        
+        // Update AI preferences in settings.json
+        if (newSettings.ai_preferences) {
+            currentSettings.ai_preferences = {
+                ...currentSettings.ai_preferences,
+                ...newSettings.ai_preferences
             };
         }
         
@@ -1194,6 +1218,41 @@ app.put('/api/settings/global', async (req, res) => {
         res.json({ success: true, message: 'Global settings saved successfully' });
     } catch (error) {
         console.error('❌ Global settings save error:', error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// Save preferences (UI and AI settings)
+app.post('/api/settings/preferences', async (req, res) => {
+    try {
+        const { ui_preferences, ai_preferences } = req.body;
+        
+        // Get current settings from settings.json
+        const currentSettings = configManager.getSettings();
+        
+        // Update UI preferences if provided
+        if (ui_preferences) {
+            currentSettings.ui_preferences = {
+                ...currentSettings.ui_preferences,
+                ...ui_preferences
+            };
+        }
+        
+        // Update AI preferences if provided
+        if (ai_preferences) {
+            currentSettings.ai_preferences = {
+                ...currentSettings.ai_preferences,
+                ...ai_preferences
+            };
+        }
+        
+        // Save the updated settings
+        configManager.saveSettings(currentSettings);
+        
+        console.log('✅ Preferences saved:', { ui_preferences, ai_preferences });
+        res.json({ success: true, message: 'Preferences saved successfully' });
+    } catch (error) {
+        console.error('❌ Preferences save error:', error);
         res.status(500).json({ error: error.message });
     }
 });

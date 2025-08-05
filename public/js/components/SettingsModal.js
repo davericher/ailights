@@ -36,10 +36,64 @@ const SettingsModal = {
             motionEntity: '',
             occupancyEntity: ''
         });
+        
+        // UI and AI Preferences
+        const uiPreferences = reactive({
+            theme: 'default'
+        });
+        
+        const aiPreferences = reactive({
+            model: 'llama2',
+            temperature: 0.7,
+            enabled: true
+        });
         const newRoomName = ref('');
         const editingRoom = ref(null);
         const newEntityInputs = reactive({});
         const isLoadingEntities = ref(false);
+        const isLoadingPreferences = ref(false); // Flag to prevent watcher during loading
+        const preferencesLoaded = ref(false); // Track if preferences have been loaded this session
+
+        // Watch for theme changes and apply immediately (but not during loading)
+        watch(() => uiPreferences.theme, (newTheme) => {
+            if (!isLoadingPreferences.value) {
+                applyTheme(newTheme);
+            }
+        });
+
+        const applyTheme = (theme) => {
+            document.body.setAttribute('data-theme', theme);
+            emit('debug', `Applied theme: ${theme}`);
+            
+            // Save theme preference immediately when changed - use toRaw to get plain objects
+            const preferences = { 
+                ui_preferences: {
+                    theme: uiPreferences.theme
+                },
+                ai_preferences: {
+                    model: aiPreferences.model,
+                    temperature: aiPreferences.temperature,
+                    enabled: aiPreferences.enabled
+                }
+            };
+            
+            fetch('/api/settings/preferences', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(preferences)
+            }).then(response => {
+                if (response.ok) {
+                    emit('debug', `Theme preference saved: ${theme}`);
+                } else {
+                    emit('debug', `Failed to save theme preference: ${response.status}`);
+                }
+            }).catch(error => {
+                console.error('Error saving theme preference:', error);
+                emit('debug', `Error saving theme preference: ${error.message}`);
+            });
+        };
 
         const weatherConditions = [
             { key: 'sunny', icon: '☀️', label: 'Sunny' },
@@ -127,8 +181,8 @@ const SettingsModal = {
                 // Update reactive object while maintaining reactivity
                 Object.assign(timeMoods, newTimeMoods);
 
-                // Load global settings
-                loadGlobalSettings();
+                // Load UI and AI preferences
+                loadPreferences();
                 
                 // Pre-load entities if they haven't been loaded yet
                 if (availableEntities.value.length === 0) {
@@ -157,6 +211,7 @@ const SettingsModal = {
         };
 
         const hide = () => {
+            preferencesLoaded.value = false; // Reset flag so preferences load fresh next time
             emit('close');
             emit('debug', 'SettingsModal: Closing settings modal');
         };
@@ -176,8 +231,28 @@ const SettingsModal = {
             emit('debug', `SettingsModal: Modal visible: ${props.show}, has weather_to_mood: ${!!(newSettings && newSettings.weather_to_mood)}`);
             
             if (props.show && (newMoods && Object.keys(newMoods).length > 0) && (newSettings && Object.keys(newSettings).length > 0)) {
-                emit('debug', 'SettingsModal: Props updated and modal is visible, re-initializing...');
-                await initializeState();
+                // Only reload preferences if they haven't been loaded yet this session
+                if (!preferencesLoaded.value) {
+                    emit('debug', 'SettingsModal: Props updated and modal is visible, initializing for first time...');
+                    await initializeState();
+                } else {
+                    emit('debug', 'SettingsModal: Props updated but preferences already loaded, skipping preference reload to preserve user changes');
+                    // Still need to reload moods/automation data but NOT preferences to preserve user theme changes
+                    if (newSettings && newSettings.weather_to_mood) {
+                        weatherConditions.forEach(weather => {
+                            const moodValue = newSettings.weather_to_mood[weather.key] || '';
+                            weatherMoods[weather.key] = moodValue;
+                        });
+                    }
+                    if (newSettings && newSettings.time_to_mood) {
+                        timeSlots.forEach(time => {
+                            const moodValue = newSettings.time_to_mood[time.key] || '';
+                            timeMoods[time.key] = moodValue;
+                        });
+                    }
+                    loadGlobalSettings(); // Load global settings but skip preferences
+                    emit('debug', 'SettingsModal: Updated automation/global data without touching preferences');
+                }
             }
         }, { immediate: true, deep: true });
 
@@ -232,6 +307,12 @@ const SettingsModal = {
                 }
                 emit('debug', `SettingsModal: Current availableEntities count: ${availableEntities.value.length}`);
                 emit('debug', `SettingsModal: Current globalSettings:`, globalSettings);
+            }
+            
+            // Load current preferences when switching to preferences tab
+            if (tabName === 'preferences') {
+                emit('debug', 'SettingsModal: Loading preferences for Preferences tab');
+                loadPreferences(); // This will read the current DOM theme and update the dropdown
             }
         };
 
@@ -334,6 +415,57 @@ const SettingsModal = {
                 });
             } catch (error) {
                 emit('debug', `ERROR loading global settings: ${error.message}`);
+            }
+        };
+
+        const loadPreferences = () => {
+            try {
+                emit('debug', `SettingsModal: loadPreferences called`);
+                isLoadingPreferences.value = true; // Disable watcher during loading
+                
+                // Get current theme from the DOM (most accurate source)
+                const currentDOMTheme = document.body.getAttribute('data-theme') || 'default';
+                emit('debug', `SettingsModal: Current DOM theme: ${currentDOMTheme}`);
+                
+                // Load UI preferences
+                if (props.currentSettings && props.currentSettings.ui_preferences) {
+                    const ui = props.currentSettings.ui_preferences;
+                    const settingsTheme = ui.theme || 'default';
+                    
+                    // Use the DOM theme as the source of truth (it reflects what user sees)
+                    uiPreferences.theme = currentDOMTheme;
+                    emit('debug', `SettingsModal: Loaded UI preferences - settings say: ${settingsTheme}, DOM shows: ${currentDOMTheme}, using: ${uiPreferences.theme}`);
+                } else {
+                    // Set theme from DOM or default
+                    emit('debug', `SettingsModal: No UI preferences found, using DOM theme: ${currentDOMTheme}`);
+                    uiPreferences.theme = currentDOMTheme;
+                }
+                
+                // Load AI preferences
+                if (props.currentSettings && props.currentSettings.ai_preferences) {
+                    const ai = props.currentSettings.ai_preferences;
+                    aiPreferences.model = ai.model || 'llama2';
+                    aiPreferences.temperature = ai.temperature || 0.7;
+                    aiPreferences.enabled = ai.enabled !== undefined ? ai.enabled : true;
+                    emit('debug', `SettingsModal: Loaded AI preferences:`, ai);
+                } else {
+                    // Set defaults if no preferences found
+                    emit('debug', `SettingsModal: No AI preferences found, setting defaults`);
+                    aiPreferences.model = 'llama2';
+                    aiPreferences.temperature = 0.7;
+                    aiPreferences.enabled = true;
+                }
+                
+                preferencesLoaded.value = true; // Mark preferences as loaded
+                emit('debug', 'SettingsModal: Preferences loaded successfully');
+                emit('debug', `SettingsModal: Final UI preferences:`, {
+                    theme: uiPreferences.theme
+                });
+                
+                isLoadingPreferences.value = false; // Re-enable watcher
+            } catch (error) {
+                emit('debug', `ERROR loading preferences: ${error.message}`);
+                isLoadingPreferences.value = false; // Re-enable watcher on error
             }
         };
 
@@ -691,13 +823,39 @@ const SettingsModal = {
         const saveAllSettings = async () => {
             try {
                 emit('debug', 'SettingsModal: Saving all settings...');
+                emit('debug', `SettingsModal: Current UI preferences before save:`, {
+                    theme: uiPreferences.theme,
+                    defaultView: uiPreferences.defaultView,
+                    showAdvancedControls: uiPreferences.showAdvancedControls
+                });
 
-                // 1. Save automation (weather/time) settings
+                // Store the current theme before save to prevent overwrite
+                const currentTheme = uiPreferences.theme;
+
+                // Get the latest settings from the server to avoid using stale props
+                const currentSettingsResponse = await fetch('/api/settings');
+                if (!currentSettingsResponse.ok) {
+                    throw new Error(`Failed to get current settings: ${currentSettingsResponse.statusText}`);
+                }
+                const latestSettings = await currentSettingsResponse.json();
+                emit('debug', `SettingsModal: Got latest settings, theme is:`, latestSettings.ui_preferences?.theme);
+
+                // 1. Save automation (weather/time) settings INCLUDING current preferences
                 const automationSettings = {
-                    ...props.currentSettings,
+                    ...latestSettings, // Use latest settings instead of stale props
                     weather_to_mood: { ...weatherMoods },
-                    time_to_mood: { ...timeMoods }
+                    time_to_mood: { ...timeMoods },
+                    ui_preferences: {
+                        theme: currentTheme // Use the current theme, not the one from server
+                    },
+                    ai_preferences: {
+                        model: aiPreferences.model,
+                        temperature: aiPreferences.temperature,
+                        enabled: aiPreferences.enabled
+                    }
                 };
+
+                emit('debug', `SettingsModal: Saving automation settings with preferences:`, automationSettings.ui_preferences);
 
                 const settingsResponse = await fetch('/api/settings', {
                     method: 'POST',
@@ -734,7 +892,16 @@ const SettingsModal = {
                     window.showNotification('All settings saved successfully!', 'success');
                 }
                 emit('debug', 'SettingsModal: All settings saved successfully');
-                emit('refresh-rooms'); // Crucial for parent to refetch and pass updated props
+                emit('debug', `SettingsModal: Theme should remain: ${currentTheme}`);
+                
+                // Ensure theme is still applied after save
+                document.body.setAttribute('data-theme', currentTheme);
+                
+                // Wait a moment for settings to be written before triggering refresh
+                setTimeout(() => {
+                    emit('refresh-rooms'); // Crucial for parent to refetch and pass updated props
+                }, 100);
+                
                 hide(); // Close modal on successful save
 
             } catch (error) {
@@ -751,6 +918,8 @@ const SettingsModal = {
             activeTab,
             weatherMoods,
             timeMoods,
+            uiPreferences,
+            aiPreferences,
             weatherConditions,
             timeSlots,
             availableEntities,
@@ -819,6 +988,12 @@ const SettingsModal = {
                         :class="{ active: activeTab === 'global' }"
                         @click="showTab('global')">
                         🌍 Global
+                    </button>
+                    <button 
+                        class="settings-tab"
+                        :class="{ active: activeTab === 'preferences' }"
+                        @click="showTab('preferences')">
+                        ⚙️ Preferences
                     </button>
                 </div>
 
@@ -1142,6 +1317,68 @@ const SettingsModal = {
                                         @select="(entity) => globalSettings.holidayEntity = entity.entity_id"
                                         @debug="(msg) => emit('debug', 'AutocompleteInput (Holiday): ' + msg)"
                                     />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Preferences Tab -->
+                    <div v-if="activeTab === 'preferences'" class="settings-section active">
+                        <h3>User Preferences</h3>
+                        
+                        <!-- UI Preferences -->
+                        <div class="preferences-section">
+                            <h4>🎨 User Interface</h4>
+                            
+                            <div class="preference-item">
+                                <label for="theme-select">Theme:</label>
+                                <select id="theme-select" v-model="uiPreferences.theme" class="form-control">
+                                    <option value="default">Default</option>
+                                    <option value="dark">Dark</option>
+                                    <option value="light">Light</option>
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <!-- AI Preferences -->
+                        <div class="preferences-section">
+                            <h4>🤖 AI Assistant</h4>
+                            
+                            <div class="preference-item">
+                                <label class="checkbox-label">
+                                    <input type="checkbox" v-model="aiPreferences.enabled">
+                                    <span class="checkmark"></span>
+                                    Enable AI Features
+                                </label>
+                            </div>
+                            
+                            <div class="preference-item">
+                                <label for="ai-model-select">AI Model:</label>
+                                <select id="ai-model-select" v-model="aiPreferences.model" class="form-control" :disabled="!aiPreferences.enabled">
+                                    <option value="llama2">Llama 2</option>
+                                    <option value="codellama">Code Llama</option>
+                                    <option value="mistral">Mistral</option>
+                                    <option value="gpt-3.5">GPT-3.5</option>
+                                    <option value="gpt-4">GPT-4</option>
+                                </select>
+                            </div>
+                            
+                            <div class="preference-item">
+                                <label for="ai-temperature">AI Temperature ({{ aiPreferences.temperature }}):</label>
+                                <input 
+                                    id="ai-temperature"
+                                    type="range" 
+                                    v-model.number="aiPreferences.temperature" 
+                                    min="0" 
+                                    max="2" 
+                                    step="0.1" 
+                                    class="range-input"
+                                    :disabled="!aiPreferences.enabled"
+                                >
+                                <div class="range-labels">
+                                    <span>Focused (0)</span>
+                                    <span>Balanced (1)</span>
+                                    <span>Creative (2)</span>
                                 </div>
                             </div>
                         </div>

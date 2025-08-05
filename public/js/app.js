@@ -310,6 +310,24 @@ const App = {
                 globalState.currentSettings = settingsData;
                 debugLog('loadSettings: Settings loaded successfully');
                 debugLog(`loadSettings: Settings keys: ${Object.keys(settingsData || {}).join(', ')}`);
+                
+                // Apply theme from settings
+                if (settingsData.ui_preferences && settingsData.ui_preferences.theme) {
+                    const theme = settingsData.ui_preferences.theme;
+                    document.body.setAttribute('data-theme', theme);
+                    debugLog(`Theme applied on load: ${theme}`);
+                    debugLog(`Body data-theme attribute: ${document.body.getAttribute('data-theme')}`);
+                } else {
+                    debugLog('No theme preferences found, using default');
+                    document.body.setAttribute('data-theme', 'default');
+                }
+                
+                // Additional debug for preferences
+                if (settingsData.ui_preferences) {
+                    debugLog(`UI Preferences found:`, settingsData.ui_preferences);
+                } else {
+                    debugLog('No UI preferences found in settings');
+                }
             } catch (error) {
                 debugLog(`ERROR in loadSettings: ${error.message}`);
                 throw error;
@@ -385,6 +403,12 @@ const App = {
             // Reload both rooms and settings when settings modal requests refresh
             await loadRooms();
             await loadSettings();
+            
+            // Re-apply theme after loading settings to ensure UI matches saved preferences
+            if (currentSettings.value && currentSettings.value.ui_preferences && currentSettings.value.ui_preferences.theme) {
+                document.body.setAttribute('data-theme', currentSettings.value.ui_preferences.theme);
+                debugLog(`Theme re-applied after settings refresh: ${currentSettings.value.ui_preferences.theme}`);
+            }
         };
 
         const refreshAll = async () => {
