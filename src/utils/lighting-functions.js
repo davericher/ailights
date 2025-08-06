@@ -330,8 +330,125 @@ async function setRandomColorPalette(roomKey) {
     };
 }
 
+async function turnOnLight(entityId, options = {}) {
+    try {
+        const data = { entity_id: entityId };
+        
+        // Add optional parameters
+        if (options.brightness !== undefined) {
+            data.brightness = options.brightness;
+        }
+        if (options.rgb_color) {
+            data.rgb_color = options.rgb_color;
+        }
+        if (options.color_temp !== undefined) {
+            data.color_temp = options.color_temp;
+        }
+        if (options.effect) {
+            data.effect = options.effect;
+        }
+        
+        const response = await axios.post(
+            `${HA_URL}/api/services/light/turn_on`,
+            data,
+            { headers: HEADERS }
+        );
+        
+        return { 
+            success: true, 
+            entity: entityId,
+            state: 'on',
+            options: options
+        };
+    } catch (error) {
+        throw new Error(`Failed to turn on light ${entityId}: ${error.message}`);
+    }
+}
+
+async function turnOffLight(entityId) {
+    try {
+        const response = await axios.post(
+            `${HA_URL}/api/services/light/turn_off`,
+            { entity_id: entityId },
+            { headers: HEADERS }
+        );
+        
+        return { 
+            success: true, 
+            entity: entityId,
+            state: 'off'
+        };
+    } catch (error) {
+        throw new Error(`Failed to turn off light ${entityId}: ${error.message}`);
+    }
+}
+
+async function turnOnAllLights() {
+    try {
+        // Get all light entities from rooms config
+        const allLights = [];
+        Object.values(ROOMS_CONFIG.rooms).forEach(room => {
+            if (room.lights) {
+                allLights.push(...room.lights);
+            }
+        });
+        
+        if (allLights.length === 0) {
+            return { success: true, message: 'No lights configured' };
+        }
+        
+        const response = await axios.post(
+            `${HA_URL}/api/services/light/turn_on`,
+            { entity_id: allLights },
+            { headers: HEADERS }
+        );
+        
+        return { 
+            success: true, 
+            message: `Turned on ${allLights.length} lights`,
+            entities: allLights
+        };
+    } catch (error) {
+        throw new Error(`Failed to turn on all lights: ${error.message}`);
+    }
+}
+
+async function turnOffAllLights() {
+    try {
+        // Get all light entities from rooms config
+        const allLights = [];
+        Object.values(ROOMS_CONFIG.rooms).forEach(room => {
+            if (room.lights) {
+                allLights.push(...room.lights);
+            }
+        });
+        
+        if (allLights.length === 0) {
+            return { success: true, message: 'No lights configured' };
+        }
+        
+        const response = await axios.post(
+            `${HA_URL}/api/services/light/turn_off`,
+            { entity_id: allLights },
+            { headers: HEADERS }
+        );
+        
+        return { 
+            success: true, 
+            message: `Turned off ${allLights.length} lights`,
+            entities: allLights
+        };
+    } catch (error) {
+        throw new Error(`Failed to turn off all lights: ${error.message}`);
+    }
+}
+
 module.exports = {
     getState,
+    turnOnLight,
+    turnOffLight,
+    turnOnAllLights,
+    turnOffAllLights,
     controlLightsMood,
     setRandomColorPalette,
     determineMood,

@@ -14,7 +14,8 @@ const NotificationSystem = {
                 visible: true
             };
 
-            notifications.value.push(notification);
+            // Add new notifications at the beginning for bottom-right positioning
+            notifications.value.unshift(notification);
 
             // Auto-hide after duration
             setTimeout(() => {

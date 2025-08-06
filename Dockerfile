@@ -48,7 +48,7 @@ HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
 ENTRYPOINT ["dumb-init", "--"]
 
 # Start the application
-CMD ["node", "server.js"]
+CMD ["node", "server/index.js"]
 
 # Labels for metadata
 LABEL org.opencontainers.image.title="AI Lights Controller"

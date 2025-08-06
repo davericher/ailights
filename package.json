@@ -2,10 +2,10 @@
   "name": "ai-lights-controller",
   "version": "1.0.0",
   "description": "Intelligent lighting automation for Home Assistant using AI",
-  "main": "server.js",
+  "main": "server/index.js",
   "scripts": {
-    "start": "node server.js",
-    "dev": "NODE_ENV=development node server.js",
+    "start": "node server/index.js",
+    "dev": "NODE_ENV=development node server/index.js",
     "cli": "node ai.js",
     "setup": "cp env.template .env && echo 'Created .env file from template. Please edit it with your actual values.'",
     "test": "npm run test:websocket",

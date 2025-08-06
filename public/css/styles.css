@@ -202,6 +202,7 @@ body:not([data-theme]) select option {
 /* Compact Title Bar Styles */
 .title-bar {
     background: var(--card-bg);
+    -webkit-backdrop-filter: blur(10px);
     backdrop-filter: blur(10px);
     border-bottom: 1px solid var(--border-color);
     padding: 0.75rem 1rem;
@@ -249,6 +250,7 @@ body:not([data-theme]) select option {
     gap: 0.25rem;
     padding: 0.5rem 0.75rem;
     border-radius: 8px;
+    min-width: -webkit-fill-available;
     min-width: fit-content;
 }
 
@@ -280,6 +282,7 @@ body:not([data-theme]) select option {
     color: rgba(255, 255, 255, 0.3);
     font-weight: 300;
     font-size: 1.2rem;
+    -webkit-user-select: none;
     user-select: none;
 }
 
@@ -298,6 +301,7 @@ body:not([data-theme]) select option {
     font-weight: 500;
     color: var(--text-secondary);
     white-space: nowrap;
+    min-width: -webkit-fill-available;
     min-width: fit-content;
     text-align: center;
 }
@@ -515,6 +519,7 @@ body:not([data-theme]) select option {
 /* Debug Panel Styles */
 .debug-panel {
     background: var(--card-bg);
+    -webkit-backdrop-filter: blur(10px);
     backdrop-filter: blur(10px);
     border: 1px solid var(--border-color);
     border-radius: var(--border-radius);
@@ -581,6 +586,7 @@ body:not([data-theme]) select option {
     text-align: center;
     padding: 3rem;
     background: var(--card-bg);
+    -webkit-backdrop-filter: blur(10px);
     backdrop-filter: blur(10px);
     border: 1px solid var(--border-color);
     border-radius: var(--border-radius);
@@ -590,6 +596,7 @@ body:not([data-theme]) select option {
 /* Room Card Styles */
 .room-card {
     background: var(--card-bg);
+    -webkit-backdrop-filter: blur(10px);
     backdrop-filter: blur(10px);
     border: 1px solid var(--border-color);
     border-radius: var(--border-radius);
@@ -603,6 +610,7 @@ body:not([data-theme]) select option {
 .room-card-overlay {
     padding: 1.5rem;
     background: rgba(0, 0, 0, 0.3); /* Semi-transparent overlay for readability */
+    -webkit-backdrop-filter: blur(5px);
     backdrop-filter: blur(5px);
     position: relative;
     z-index: 1;
@@ -616,6 +624,7 @@ body:not([data-theme]) select option {
 
 .room-card:not([style*="background-image"]) .room-card-overlay {
     background: transparent;
+    -webkit-backdrop-filter: none;
     backdrop-filter: none;
     padding: 0;
 }
@@ -751,6 +760,7 @@ body:not([data-theme]) select option {
     outline: none;
     cursor: pointer;
     -webkit-appearance: none;
+    appearance: none;
 }
 
 .brightness-slider::-webkit-slider-thumb {
@@ -801,6 +811,7 @@ body:not([data-theme]) select option {
     right: 0;
     bottom: 0;
     background: rgba(0, 0, 0, 0.7);
+    -webkit-backdrop-filter: blur(5px);
     backdrop-filter: blur(5px);
     display: flex;
     align-items: center;
@@ -1035,7 +1046,7 @@ body:not([data-theme]) select option {
 /* Notification System Styles */
 .notification-container {
     position: fixed;
-    top: 20px;
+    bottom: 20px;
     right: 20px;
     z-index: 10000;
     max-width: 400px;
@@ -1043,11 +1054,12 @@ body:not([data-theme]) select option {
 
 .notification {
     background: var(--card-bg);
+    -webkit-backdrop-filter: blur(10px);
     backdrop-filter: blur(10px);
     border: 1px solid var(--border-color);
     border-radius: var(--border-radius);
     padding: 1rem 2.5rem 1rem 1rem;
-    margin-bottom: 0.5rem;
+    margin-top: 0.5rem;
     color: var(--text-primary);
     box-shadow: var(--shadow);
     position: relative;
@@ -1115,8 +1127,8 @@ body:not([data-theme]) select option {
 /* Light Control Modal Styles */
 .light-control-modal {
     background: var(--card-bg);
-    backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
     border: 1px solid var(--border-color);
     border-radius: var(--border-radius);
     width: 90%;
@@ -1629,8 +1641,8 @@ body:not([data-theme]) select option {
     left: 0;
     right: 0;
     background: var(--card-bg);
-    backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
     border: 1px solid var(--border-color);
     border-top: none;
     border-radius: 0 0 8px 8px;
@@ -1939,8 +1951,7 @@ body:not([data-theme]) select option {
     .settings-grid {
         grid-template-columns: 1fr;
     }
-
-
+}
 /* Camera Modal Styles */
 .camera-modal {
     background: var(--dark-bg);

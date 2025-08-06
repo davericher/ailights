@@ -29,10 +29,23 @@ const LightControlModal = {
                 if (response.ok) {
                     const state = await response.json();
                     isOn.value = state.state === 'on';
-                    brightness.value = state.brightness ? Math.round((state.brightness / 255) * 100) : 100;
-                    if (state.color) {
-                        const [r, g, b] = state.color;
+                    
+                    // Load brightness from attributes
+                    if (state.attributes?.brightness) {
+                        brightness.value = Math.round((state.attributes.brightness / 255) * 100);
+                    } else {
+                        brightness.value = 100;
+                    }
+                    
+                    // Load color from attributes.rgb_color (not state.color!)
+                    if (state.attributes?.rgb_color) {
+                        const [r, g, b] = state.attributes.rgb_color;
                         color.value = `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
+                        emit('debug', `Loaded light color: rgb(${r}, ${g}, ${b}) = ${color.value}`);
+                    } else {
+                        // Default to white if no color is set
+                        color.value = '#ffffff';
+                        emit('debug', 'No rgb_color found, defaulting to white');
                     }
                 }
             } catch (error) {
