@@ -553,4 +553,24 @@ router.delete('/:roomKey/sensors/:sensorType', async (req, res) => {
     }
 });
 
+// Add fan management routes
+router.post('/:roomKey/fans', async (req, res) => {
+    const { roomKey } = req.params;
+    const { entity } = req.body;
+    const roomsService = req.app.locals.roomsService;
+    if (!roomsService.addFanToRoom(roomKey, entity)) {
+        return res.status(404).json({ error: 'Room not found' });
+    }
+    res.json({ success: true });
+});
+
+router.delete('/:roomKey/fans/:entity', async (req, res) => {
+    const { roomKey, entity } = req.params;
+    const roomsService = req.app.locals.roomsService;
+    if (!roomsService.removeFanFromRoom(roomKey, entity)) {
+        return res.status(404).json({ error: 'Room not found' });
+    }
+    res.json({ success: true });
+});
+
 module.exports = router;

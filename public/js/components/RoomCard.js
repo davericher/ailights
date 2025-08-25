@@ -332,6 +332,21 @@ const RoomCard = {
             }
         };
 
+        // Add fan toggle functionality
+        const handleFanToggle = (fanEntity) => {
+            const fan = props.room.fans_status?.find(f => f.entity === fanEntity);
+            if (fan) {
+                const newState = fan.state === 'on' ? 'off' : 'on';
+                fetch(`/api/fans/${fanEntity}/control`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ state: newState })
+                }).then(() => {
+                    emit('refresh-rooms');
+                });
+            }
+        };
+
         return {
             selectedMood,
             userBrightness,
@@ -349,7 +364,8 @@ const RoomCard = {
             cameraImageUrl,
             dominantColor,
             cardBackgroundStyle,
-            detectCurrentMood
+            detectCurrentMood,
+            handleFanToggle
         };
     },
     template: `

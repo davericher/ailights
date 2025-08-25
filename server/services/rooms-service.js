@@ -108,6 +108,28 @@ class RoomsService {
         delete this.roomsConfig.rooms[roomKey].sensors[sensorType];
         return true;
     }
+
+    // Add fan management methods
+    addFanToRoom(roomKey, entity) {
+        if (!this.roomsConfig.rooms[roomKey]) {
+            return false;
+        }
+        this.roomsConfig.rooms[roomKey].fans = this.roomsConfig.rooms[roomKey].fans || [];
+        if (this.roomsConfig.rooms[roomKey].fans.includes(entity)) {
+            return false;
+        }
+        this.roomsConfig.rooms[roomKey].fans.push(entity);
+        return true;
+    }
+
+    removeFanFromRoom(roomKey, entity) {
+        if (!this.roomsConfig.rooms[roomKey]) {
+            return false;
+        }
+        this.roomsConfig.rooms[roomKey].fans = this.roomsConfig.rooms[roomKey].fans || [];
+        this.roomsConfig.rooms[roomKey].fans = this.roomsConfig.rooms[roomKey].fans.filter(f => f !== entity);
+        return true;
+    }
 }
 
 module.exports = RoomsService;

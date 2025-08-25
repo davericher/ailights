@@ -105,7 +105,7 @@ const AutocompleteInput = {
             if (entity.name && entity.name !== entity.entity_id) {
                 return entity.name;
             }
-            return entity.entity_id.replace(/^(light|sensor|binary_sensor|weather|calendar)\./, '').replace(/_/g, ' ');
+            return entity.entity_id.replace(/^(light|sensor|binary_sensor|weather|switch|calendar)\./, '').replace(/_/g, ' ');
         };
 
         onMounted(() => {

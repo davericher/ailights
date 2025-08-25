@@ -129,6 +129,7 @@ const SettingsModal = {
         const occupancyEntities = computed(() => availableEntities.value.filter(e => e.type === 'binary_sensor' && (e.device_class === 'occupancy' || e.device_class === 'motion')));
         const holidayEntities = computed(() => availableEntities.value.filter(e => e.type === 'calendar'));
         const cameraEntities = computed(() => availableEntities.value.filter(e => e.type === 'camera'));
+        const fanEntities = computed(() => availableEntities.value.filter(e => e.type === 'switch'));
 
         const initializeState = async () => {
             emit('debug', '=== SettingsModal: initializeState() CALLED ===');
@@ -295,6 +296,9 @@ const SettingsModal = {
                     if (!newEntityInputs[`${roomKey}_lights`]) {
                         newEntityInputs[`${roomKey}_lights`] = '';
                     }
+                    if (!newEntityInputs[`${roomKey}_fans`]) {
+                        newEntityInputs[`${roomKey}_fans`] = '';
+                    }
                     if (!newEntityInputs[`${roomKey}_sensor`]) {
                         newEntityInputs[`${roomKey}_sensor`] = '';
                     }
@@ -370,7 +374,9 @@ const SettingsModal = {
                         ...(result.humidity || []).map(humidity => ({ ...humidity, type: 'humidity' })),
                         ...(result.motion || []).map(motion => ({ ...motion, type: 'motion' })),
                         ...(result.binary_sensors || []).map(binary => ({ ...binary, type: 'binary_sensor' })),
-                        ...(result.cameras || []).map(camera => ({ ...camera, type: 'camera' }))
+                        ...(result.cameras || []).map(camera => ({ ...camera, type: 'camera' })),
+                        ...(result.switches || []).map(switches => ({ ...switches, type: 'switch' }))
+
                     ];
                     
                     emit('debug', `SettingsModal: Loaded ${result.lights.length} lights, ${result.sensors.length} sensors, ${result.weather.length} weather, ${result.calendars.length} calendars, ${(result.temperature || []).length} temperature, ${(result.humidity || []).length} humidity, ${(result.motion || []).length} motion, ${(result.binary_sensors || []).length} binary_sensors, ${(result.cameras || []).length} cameras`);
@@ -839,6 +845,27 @@ const SettingsModal = {
             }
         };
 
+        // Add fan management functionality
+        const addFanToRoom = async (roomKey, fanEntity) => {
+            if (!fanEntity.startsWith('switch.')) {
+                window.showNotification('Entity must start with "fan."', 'error');
+                return;
+            }
+            await fetch(`/api/rooms/${roomKey}/fans`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ entity: fanEntity })
+            });
+            emit('refresh-rooms');
+        };
+
+        const removeFanFromRoom = async (roomKey, fanEntity) => {
+            await fetch(`/api/rooms/${roomKey}/fans/${encodeURIComponent(fanEntity)}`, {
+                method: 'DELETE'
+            });
+            emit('refresh-rooms');
+        };
+
         const saveAllSettings = async () => {
             try {
                 emit('debug', 'SettingsModal: Saving all settings...');
@@ -1029,6 +1056,8 @@ const SettingsModal = {
             removeSensorFromRoom,
             setCameraForRoom,
             removeCameraFromRoom,
+            addFanToRoom,
+            removeFanFromRoom,
             loadAvailableAiModels,
             ensureCurrentModelAvailable,
             saveSettings: saveAllSettings, // Main save button now uses this
@@ -1041,7 +1070,8 @@ const SettingsModal = {
             motionEntities,
             occupancyEntities,
             holidayEntities,
-            cameraEntities
+            cameraEntities,
+            fanEntities
         };
     },
     template: `
@@ -1302,6 +1332,45 @@ const SettingsModal = {
                                                     class="btn success small" 
                                                     @click="setCameraForRoom(roomKey, newEntityInputs[roomKey + '_camera'])">
                                                     Set Camera
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Fans Section -->
+                                    <div class="config-section">
+                                        <h6>🌀 Fans ({{ (room.fans || []).length }})</h6>
+                                        <div class="entity-list">
+                                            <div 
+                                                v-for="fan in (room.fans || [])" 
+                                                :key="fan"
+                                                class="entity-item">
+                                                <span class="entity-name">{{ fan }}</span>
+                                                <button 
+                                                    class="entity-remove" 
+                                                    @click="removeFanFromRoom(roomKey, fan)">
+                                                    Remove
+                                                </button>
+                                            </div>
+                                            <div v-if="!(room.fans || []).length" class="no-entities">
+                                                No fans configured
+                                            </div>
+                                        </div>
+                                        
+                                        <div class="add-entity-section">
+                                            <div class="add-entity-form">
+                                                <autocomplete-input
+                                                    v-model="newEntityInputs[roomKey + '_fans']"
+                                                    :entities="fanEntities"
+                                                    placeholder="Select a fan entity..."
+                                                    :loading="isLoadingEntities"
+                                                    @select="(entity) => addFanToRoom(roomKey, entity.entity_id)"
+                                                    @keyup.enter="addFanToRoom(roomKey, newEntityInputs[roomKey + '_fans'])"
+                                                />
+                                                <button 
+                                                    class="btn success small" 
+                                                    @click="addFanToRoom(roomKey, newEntityInputs[roomKey + '_fans'])">
+                                                    Add Fan
                                                 </button>
                                             </div>
                                         </div>
